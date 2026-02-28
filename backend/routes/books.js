@@ -1,7 +1,7 @@
 const express = require('express');
-const { searchBooks, getBookById, getBooksBySubject, downloadBookText } = require('../services/gutenberg.js');
-const { isBookProcessed, getBookStats } = require('../services/vectorstore.js');
+const { searchBooks, getBookById, getBooksBySubject, searchIndianBooks, downloadBookText } = require('../services/openlibrary.js');
 const { parseEpub, parseTextBook } = require('../services/epub.js');
+const { isBookProcessed, getBookStats } = require('../services/vectorstore.js');
 
 const router = express.Router();
 
@@ -31,6 +31,22 @@ router.get('/search', async (req, res, next) => {
 });
 
 /**
+ * GET /api/books/indian?q=physics&page=1
+ * Search specifically within Indian collections on Internet Archive
+ * Covers: Digital Library of India, Hindi books, Public domain Indian texts
+ */
+router.get('/indian', async (req, res, next) => {
+  try {
+    const { q, page = 1 } = req.query;
+    if (!q) return res.status(400).json({ error: 'Query parameter "q" is required' });
+    const results = await searchIndianBooks(q, Number(page));
+    res.json(results);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/books/subject?topic=science&page=1
  * Browse books by subject
  */
@@ -40,16 +56,25 @@ router.get('/subject', async (req, res, next) => {
     if (!topic) return res.status(400).json({ error: '"topic" parameter is required' });
 
     const results = await getBooksBySubject(topic, Number(page));
+    res.json(results);
+  } catch (err) {
+    next(err);
+  }
+});
 
-    // Enrich with is_processed flag (same as search route)
-    const enriched = await Promise.all(
-      results.results.map(async (book) => {
-        const processed = await isBookProcessed(String(book.id)).catch(() => false);
-        return { ...book, is_processed: processed };
-      })
-    );
-
-    res.json({ ...results, results: enriched });
+/**
+ * GET /api/books/:bookId/content
+ * Get parsed chapters/content for the reader
+ */
+router.get('/:bookId/content', async (req, res, next) => {
+  try {
+    const { bookId } = req.params;
+    const book = await getBookById(bookId);
+    const { content, format } = await downloadBookText(book);
+    const chapters = format === 'epub'
+      ? await parseEpub(content)
+      : parseTextBook(content);
+    res.json({ book_id: bookId, chapters });
   } catch (err) {
     next(err);
   }
@@ -77,18 +102,6 @@ router.get('/:id', async (req, res, next) => {
     }
     next(err);
   }
-});
-
-router.get('/:bookId/content', async (req, res, next) => {
-  try {
-    const { bookId } = req.params;
-    const book = await getBookById(bookId);
-    const { content, format } = await downloadBookText(book);
-    const chapters = format === 'epub'
-      ? await parseEpub(content)
-      : parseTextBook(content);
-    res.json({ book_id: bookId, chapters });
-  } catch (err) { next(err); }
 });
 
 module.exports = router;

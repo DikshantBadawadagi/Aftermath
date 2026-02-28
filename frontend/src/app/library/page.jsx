@@ -263,7 +263,7 @@ function DetailPanel({ book, onClose, onProcess, onDelete, onOpenPlayer }) {
           {book.download_count != null && (
             <div className="flex items-center gap-2 text-gray-400 dark:text-gray-500 text-xs">
               <Download className="h-3.5 w-3.5" />
-              {book.download_count.toLocaleString()} downloads on Project Gutenberg
+              {book.download_count.toLocaleString()} downloads on Internet Archive
             </div>
           )}
 
@@ -332,6 +332,7 @@ export default function LibraryPage() {
 
   const [query, setQuery] = useState("");
   const [activeSubject, setActiveSubject] = useState(null);
+  const [searchMode, setSearchMode] = useState("classic"); // "classic" or "indian"
   // ── Initialize directly from cache on mount (no flash, no extra API call) ──
   const [searchResults, setSearchResults] = useState(() => {
     const cached = pageCache.search["classic|"];
@@ -389,12 +390,12 @@ export default function LibraryPage() {
 
   // ── Search ──────────────────────────────────────────────────────────────────
   const doSearch = useCallback(async (q, subject) => {
-    const cacheKey = `${q ?? ""}|${subject ?? ""}`;
+    const cacheKey = `${searchMode}|${q ?? ""}|${subject ?? ""}`;
     const cached = pageCache.search[cacheKey];
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
       setSearchResults(cached.results);
       setSearchError(null);
-      setVisibleCount(cached.results.length); // show all instantly — no re-animation for cached data
+      setVisibleCount(cached.results.length);
       return;
     }
 
@@ -402,13 +403,18 @@ export default function LibraryPage() {
     setSearchError(null);
     try {
       let res;
-      if (subject) {
+      if (searchMode === "indian") {
+        // Indian search mode
+        res = await axios.get(`${API}/books/indian`, { params: { q: q || "india" }, timeout: 90000 });
+      } else if (subject) {
+        // Subject search mode
         try {
           res = await axios.get(`${API}/books/subject`, { params: { topic: subject }, timeout: 90000 });
         } catch (subjectErr) {
           res = await axios.get(`${API}/books/search`, { params: { q: subject }, timeout: 90000 });
         }
       } else if (q?.trim()) {
+        // Regular search mode
         res = await axios.get(`${API}/books/search`, { params: { q }, timeout: 90000 });
       } else {
         res = await axios.get(`${API}/books/search`, { params: { q: "classic" }, timeout: 90000 });
@@ -425,14 +431,14 @@ export default function LibraryPage() {
     } finally {
       setSearchLoading(false);
     }
-  }, [revealProgressively]);
+  }, [revealProgressively, searchMode]);
 
   useEffect(() => {
     if (activeSubject) return;
     clearTimeout(searchDebounce.current);
     searchDebounce.current = setTimeout(() => doSearch(query, null), 450);
     return () => clearTimeout(searchDebounce.current);
-  }, [query, activeSubject, doSearch]);
+  }, [query, activeSubject, doSearch, searchMode]);
 
   useEffect(() => {
     if (!activeSubject) return;
@@ -459,19 +465,19 @@ export default function LibraryPage() {
       const jobs = data.active_jobs ?? [];
       const books = await Promise.all(
         jobs.map(async (job) => {
-          const [gutenbergRes, libraryRes] = await Promise.allSettled([
+          const [bookMetaRes, libraryRes] = await Promise.allSettled([
             axios.get(`${API}/books/${job.book_id}`),
             axios.get(`${API}/library/${job.book_id}/info`),
           ]);
-          const g = gutenbergRes.status === "fulfilled" ? gutenbergRes.value.data : {};
+          const b = bookMetaRes.status === "fulfilled" ? bookMetaRes.value.data : {};
           const l = libraryRes.status === "fulfilled" ? libraryRes.value.data : {};
           return {
             id: job.book_id,
-            title: g.title ?? job.book_title ?? `Book #${job.book_id}`,
-            authors: g.authors ?? [],
-            cover_url: g.formats?.["image/jpeg"] ?? null,
-            subjects: g.subjects ?? [],
-            download_count: g.download_count ?? null,
+            title: b.title ?? job.book_title ?? `Book #${job.book_id}`,
+            authors: b.authors ?? [],
+            cover_url: b.cover_url ?? null,
+            subjects: b.subjects ?? [],
+            download_count: b.downloads ?? null,
             is_processed: job.status === "completed",
             jobStatus: job.status,
             progress: job.progress,
@@ -534,10 +540,19 @@ export default function LibraryPage() {
   };
 
   const handleProcess = async (bookId) => {
-    const { data } = await axios.post(`${API}/library/process`, { book_id: Number(bookId) });
-    invalidateLibraryCache();
-    setSearchResults((prev) => prev.map((b) => String(b.id) === String(bookId) ? { ...b, is_processed: false } : b));
-    return data;
+    try {
+      console.log('📤 Processing book:', { bookId, type: typeof bookId });
+      const payload = { book_id: String(bookId) };
+      console.log('📤 Sending payload:', JSON.stringify(payload));
+      const { data } = await axios.post(`${API}/library/process`, payload);
+      console.log('✅ Process response:', data);
+      invalidateLibraryCache();
+      setSearchResults((prev) => prev.map((b) => String(b.id) === String(bookId) ? { ...b, is_processed: false } : b));
+      return data;
+    } catch (err) {
+      console.error('❌ Process error:', err.response?.data || err.message);
+      throw err;
+    }
   };
 
   const handleDelete = async (bookId) => {
@@ -643,13 +658,19 @@ export default function LibraryPage() {
               {/* Subject chips */}
               <div className="flex gap-2 overflow-x-auto pb-2 mb-5" style={{ scrollbarWidth: "none" }}>
                 <button
-                  onClick={() => { setActiveSubject(null); setQuery(""); doSearch("classic", null); }}
+                  onClick={() => { setSearchMode("classic"); setActiveSubject(null); setQuery(""); doSearch("classic", null); }}
                   className={`flex-shrink-0 px-3 py-1 text-xs rounded-full border transition-colors ${
-                    !activeSubject ? "bg-purple-600 border-purple-600 text-white" : "border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-400 hover:border-purple-300 dark:hover:border-purple-700"}`}>
+                    searchMode === "classic" && !activeSubject ? "bg-purple-600 border-purple-600 text-white" : "border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-400 hover:border-purple-300 dark:hover:border-purple-700"}`}>
                   All
                 </button>
+                <button
+                  onClick={() => { setSearchMode("indian"); setActiveSubject(null); setQuery(""); doSearch("india", null); }}
+                  className={`flex-shrink-0 px-3 py-1 text-xs rounded-full border transition-colors ${
+                    searchMode === "indian" ? "bg-blue-600 border-blue-600 text-white" : "border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-400 hover:border-blue-300 dark:hover:border-blue-700"}`}>
+                  🇮🇳 Indian
+                </button>
                 {SUBJECTS.map((s) => (
-                  <button key={s} onClick={() => { setActiveSubject(s); setQuery(""); }}
+                  <button key={s} onClick={() => { setSearchMode("classic"); setActiveSubject(s); setQuery(""); }}
                     className={`flex-shrink-0 px-3 py-1 text-xs rounded-full border transition-colors ${
                       activeSubject === s ? "bg-purple-600 border-purple-600 text-white" : "border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-400 hover:border-purple-300 dark:hover:border-purple-700"}`}>
                     {s}
@@ -662,6 +683,7 @@ export default function LibraryPage() {
                   : visibleCount < searchResults.length
                     ? <span>Showing <span className="text-purple-600 dark:text-purple-400 font-medium">{visibleCount}</span> of {searchResults.length}…</span>
                     : `${searchResults.length} book${searchResults.length !== 1 ? "s" : ""} found`}
+                {searchMode === "indian" && <span className="ml-2 text-blue-600 dark:text-blue-400">from Indian collections</span>}
                 {activeSubject && <span className="ml-2 text-purple-600 dark:text-purple-400">in "{activeSubject}"</span>}
               </p>
 

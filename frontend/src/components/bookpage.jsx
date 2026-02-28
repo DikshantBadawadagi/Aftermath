@@ -156,6 +156,7 @@ export default function BookReaderPage() {
   const [book,     setBook]     = useState(null);
   const [chapters, setChapters] = useState([]);
   const [loading,  setLoading]  = useState(true);
+  const [contentLoading, setContentLoading] = useState(true);
   const [error,    setError]    = useState(null);
 
   const [currentChapter, setCurrentChapter] = useState(0);
@@ -219,6 +220,7 @@ export default function BookReaderPage() {
     if (!bookId) return;
     (async () => {
       setLoading(true);
+      setContentLoading(true);
       try {
         const [bRes, cRes] = await Promise.all([
           fetch(`${API_BASE}/api/books/${bookId}`),
@@ -226,9 +228,17 @@ export default function BookReaderPage() {
         ]);
         if (!bRes.ok) throw new Error("Book not found");
         setBook(await bRes.json());
-        if (cRes.ok) { const d = await cRes.json(); setChapters(d.chapters || []); }
+        if (cRes.ok) {
+          const d = await cRes.json();
+          setChapters(d.chapters || []);
+        } else {
+          setChapters([]);
+        }
       } catch (e) { setError(e.message); }
-      finally     { setLoading(false); }
+      finally     {
+        setLoading(false);
+        setContentLoading(false);
+      }
     })();
   }, [bookId]);
 
@@ -677,8 +687,14 @@ export default function BookReaderPage() {
             <div className={`mx-auto ${widthClass} px-6 py-10`}>
               {chapters.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-64">
-                  <Loader2 className="h-8 w-8 animate-spin text-purple-400 mb-4"/>
-                  <p style={{ color: THEMES[theme].readerText, opacity:.5 }}>Loading content…</p>
+                  {contentLoading ? (
+                    <>
+                      <Loader2 className="h-8 w-8 animate-spin text-purple-400 mb-4"/>
+                      <p style={{ color: THEMES[theme].readerText, opacity:.5 }}>Loading content…</p>
+                    </>
+                  ) : (
+                    <p style={{ color: THEMES[theme].readerText, opacity:.6 }}>Content unavailable for this book.</p>
+                  )}
                 </div>
               ) : (
                 <div
