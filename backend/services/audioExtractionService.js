@@ -7,8 +7,8 @@ const ffmpegPath = require('ffmpeg-static');
 
 const execAsync = promisify(exec);
 
-// yt-dlp executable path - use venv path since it's not on system PATH
-const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../ml/venv/Scripts/yt-dlp.exe');
+// yt-dlp executable path - lives in the root .venv, not ml/venv
+const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../.venv/Scripts/yt-dlp.exe');
 
 /**
  * Extract audio from YouTube URL
@@ -37,9 +37,10 @@ async function extractYoutubeAudio(youtubeUrl, videoTitle) {
     const audioPath = path.join(audioDir, `${outputName}.mp3`);
 
     // Use yt-dlp to extract first 60s of audio as MP3 (enough for voice cloning)
-    // --download-sections limits the download range, keeping it fast and small
-    // --ffmpeg-location tells yt-dlp where to find FFmpeg (using bundled ffmpeg-static)
-    const command = `"${YT_DLP}" --ffmpeg-location "${ffmpegPath}" -f bestaudio --download-sections "*0:00-1:00" --extract-audio --audio-format mp3 --audio-quality 192K -o "${audioPath.replace(/\.mp3$/, '')}.%(ext)s" "${youtubeUrl}"`;
+    // --js-runtimes node   : use installed Node.js for YouTube challenge solving
+    // --remote-components ejs:github : download EJS solver script (fixes missing formats)
+    // --ffmpeg-location    : bundled ffmpeg-static path
+    const command = `"${YT_DLP}" --ffmpeg-location "${ffmpegPath}" --js-runtimes node --remote-components ejs:github -f bestaudio --download-sections "*0:00-1:00" --extract-audio --audio-format mp3 --audio-quality 192K -o "${audioPath.replace(/\.mp3$/, '')}.%(ext)s" "${youtubeUrl}"`;
 
     console.log('Running extraction command:', command);
 
