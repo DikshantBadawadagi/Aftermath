@@ -1,1 +1,3 @@
 .env
+#add venv from all directories to gitignore
+venv/

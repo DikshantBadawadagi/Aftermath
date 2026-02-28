@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Mic, MicOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "@/components/ui/use-toast";
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ export default function VoiceChat() {
   const [interimResult, setInterimResult] = useState("");
   const [finalResult, setFinalResult] = useState("");
   const [error, setError] = useState(null);
+  const [speechRecognitionAvailable, setSpeechRecognitionAvailable] = useState(true);
   const [audioURL, setAudioURL] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -51,7 +53,7 @@ export default function VoiceChat() {
 
   useEffect(() => {
     if (!("webkitSpeechRecognition" in window)) {
-      setError("Web Speech API is not available in this browser");
+      setSpeechRecognitionAvailable(false);
       return;
     }
 
@@ -87,7 +89,17 @@ export default function VoiceChat() {
     };
 
     recognitionRef.current.onerror = (event) => {
-      setError(event.error);
+      console.error("Speech recognition error:", event.error);
+      // For network errors, silently fall back to audio-only mode
+      if (event.error === "network") {
+        console.log("Speech recognition unavailable. Recording audio for backend transcription.");
+        setSpeechRecognitionAvailable(false);
+      } else {
+        // For other errors, show a toast
+        toast(`Speech recognition error: ${event.error}`, {
+          description: "You can still record and submit your answer.",
+        });
+      }
     };
 
     return () => {
@@ -152,7 +164,9 @@ export default function VoiceChat() {
       };
 
       mediaRecorder.start();
-      recognitionRef.current?.start();
+      if (speechRecognitionAvailable) {
+        recognitionRef.current?.start();
+      }
       setIsRecording(true);
       if (dotLottie) {
         dotLottie.play();
@@ -271,8 +285,6 @@ export default function VoiceChat() {
     const utterance = new SpeechSynthesisUtterance(text);
     window.speechSynthesis.speak(utterance);
   };
-
-  if (error) return <p className="text-red-500">{error}</p>;
 
   if (!keywords) return <p>Loading...</p>;
 
