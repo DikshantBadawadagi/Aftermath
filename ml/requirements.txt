@@ -20,4 +20,6 @@ pytube
 pinecone
 pinecone-client 
 pinecone[grpc]
-
+setuptools
+imageio-ffmpeg
+yt-dlp

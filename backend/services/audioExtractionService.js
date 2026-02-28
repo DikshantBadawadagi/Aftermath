@@ -3,11 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
 const { promisify } = require('util');
+const ffmpegPath = require('ffmpeg-static');
 
 const execAsync = promisify(exec);
 
 // yt-dlp executable path - use venv path since it's not on system PATH
-const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../.venv/Scripts/yt-dlp.exe');
+const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../ml/venv/Scripts/yt-dlp.exe');
 
 /**
  * Extract audio from YouTube URL
@@ -37,7 +38,8 @@ async function extractYoutubeAudio(youtubeUrl, videoTitle) {
 
     // Use yt-dlp to extract first 60s of audio as MP3 (enough for voice cloning)
     // --download-sections limits the download range, keeping it fast and small
-    const command = `"${YT_DLP}" -f bestaudio --download-sections "*0:00-1:00" --extract-audio --audio-format mp3 --audio-quality 192K -o "${audioPath.replace(/\.mp3$/, '')}.%(ext)s" "${youtubeUrl}"`;
+    // --ffmpeg-location tells yt-dlp where to find FFmpeg (using bundled ffmpeg-static)
+    const command = `"${YT_DLP}" --ffmpeg-location "${ffmpegPath}" -f bestaudio --download-sections "*0:00-1:00" --extract-audio --audio-format mp3 --audio-quality 192K -o "${audioPath.replace(/\.mp3$/, '')}.%(ext)s" "${youtubeUrl}"`;
 
     console.log('Running extraction command:', command);
     const { stdout, stderr } = await execAsync(command, { timeout: 120000 });
@@ -91,7 +93,8 @@ async function extractVideoAudio(videoFilePath) {
     const audioPath = path.join(audioDir, audioFileName);
 
     // Use FFmpeg to extract first 60s of audio (enough for voice cloning)
-    const command = `ffmpeg -i "${videoFilePath}" -t 60 -q:a 9 -map a "${audioPath}" -y`;
+    // Use bundled ffmpeg-static executable (cross-platform)
+    const command = `"${ffmpegPath}" -i "${videoFilePath}" -t 60 -q:a 9 -map a "${audioPath}" -y`;
 
     console.log('Running FFmpeg extraction...');
     const { stdout, stderr } = await execAsync(command, { timeout: 120000 });

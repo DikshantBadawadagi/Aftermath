@@ -17,7 +17,7 @@ A comprehensive educational platform with video learning, quizzes, and AI-powere
              ├──────────────────────────────────────────────────┐
              │                                                    │
     ┌────────▼────────────────────┐          ┌──────────────────▼────────┐
-    │   NODE.JS BACKEND (Port 8000)│ ◄────► │ PYTHON BACKEND (Port 5001) │
+    │   NODE.JS BACKEND (Port 3001)│ ◄────► │ PYTHON BACKEND (Port 5001) │
     │  - Express Server            │          │ - Flask Server              │
     │  - Auth (JWT, MongoDB)       │          │ - AI/ML Features            │
     │  - Screenshot Capture        │          │ - YouTube Integration       │
@@ -93,8 +93,8 @@ frontend/
 
 ```javascript
 // API Endpoints
-POST http://localhost:8000/api/auth/login    // {email, password}
-POST http://localhost:8000/api/auth/register // {name, email, password}
+POST http://localhost:3001/api/auth/login    // {email, password}
+POST http://localhost:3001/api/auth/register // {name, email, password}
 // Returns: {user: {userId, name}, token: JWT}
 ```
 
@@ -411,7 +411,7 @@ POST /all
          │
     ┌────▼──────────────────────────────────┐
     │ 2. CAPTURE SCREENSHOTS                 │
-    │ POST localhost:8000/api/screenshots    │
+    │ POST localhost:3001/api/screenshots    │
     │ Uses Puppeteer + Gemini API            │
     └────┬──────────────────────────────────┘
          │
@@ -443,7 +443,7 @@ POST /all
 // 1. User Logs In
 const login = async (email, password) => {
   const res = await axios.post(
-    'http://localhost:8000/api/auth/login',
+    'http://localhost:3001/api/auth/login',
     { email, password }
   );
   localStorage.setItem('token', res.data.token);
@@ -472,7 +472,7 @@ const processVideo = async (youtubeUrl) => {
 // 3. User Clicks on Timestamp
 const captureScreenshot = async (videoId, timestamp) => {
   const res = await axios.post(
-    'http://localhost:8000/api/screenshots/youtube',
+    'http://localhost:3001/api/screenshots/youtube',
     { videoId, timestamp }
   );
   // Returns screenshot image + AI description
@@ -585,7 +585,7 @@ Metadata: {
 # Terminal 1: Node Backend
 cd backend
 npm install
-npm run dev  # Runs on port 8000
+npm run dev  # Runs on port 3001
 
 # Terminal 2: Python Backend
 cd ml
@@ -693,7 +693,7 @@ PlaybackApp (Main Component)
 
 ## ⚠️ Important Notes
 
-1. **Port Configuration**: Frontend (3000), Node (8000), Python (5001)
+1. **Port Configuration**: Frontend (3000), Node (3001), Python (5001)
 2. **CORS**: Enabled in Python and Node backends
 3. **API Keys**: Required in `.env` files:
    - **Frontend**: NEXT_PUBLIC_GEMINI_API_KEY, PINECONE_API_KEY

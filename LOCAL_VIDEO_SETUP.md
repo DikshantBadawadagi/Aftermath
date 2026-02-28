@@ -74,7 +74,7 @@ The temp folder is created automatically on first upload.
 
 ### **Start All Servers**
 
-**Terminal 1: Node Backend (port 8000)**
+**Terminal 1: Node Backend (port 3001)**
 ```bash
 cd d:\Projects\edubot\backend
 npm run dev
@@ -247,7 +247,7 @@ Once the transcript logging is working, you can:
 
 - [ ] Python dependencies installed (`moviepy`, `opencv-python`, `librosa`)
 - [ ] GROQ_API_KEY set in `.env`
-- [ ] All three servers running (8000, 5001, 3000)
+- [ ] All three servers running (3001, 5001, 3000)
 - [ ] Can access frontend at http://localhost:3000
 - [ ] Can upload video file
 - [ ] Console shows transcription logs
