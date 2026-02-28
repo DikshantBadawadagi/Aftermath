@@ -3,12 +3,10 @@ const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
 const axios = require("axios");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const Groq = require("groq-sdk");
 require("dotenv").config();
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+const groqClient = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
 /**
  * Captures a screenshot from a YouTube video at a specific timestamp
@@ -154,36 +152,45 @@ const captureYouTubeScreenshot = async (req, res) => {
   }
 };
 
-// 🎯 Function to Get Image Description from Gemini
+// 🎯 Function to Get Image Description using Groq vision (llama-3.2-11b-vision-preview)
+// Free tier: 7000 requests/day — much higher than Gemini's free quota
 const getGeminiDescription = async (imagePath) => {
   try {
     const imageBuffer = await fsPromises.readFile(imagePath);
     const base64Image = imageBuffer.toString("base64");
+    console.log("🖼️ Sending image to Groq vision...");
 
-    console.log(
-      "🖼️ Base64 Image Data:",
-      base64Image.substring(0, 100) + "..."
-    );
-
-    const result = await model.generateContent([
-      {
-        inlineData: {
-          mimeType: "image/png",
-          data: base64Image,
+    const response = await groqClient.chat.completions.create({
+      model: "meta-llama/llama-4-scout-17b-16e-instruct",
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "image_url",
+              image_url: { url: `data:image/png;base64,${base64Image}` },
+            },
+            {
+              type: "text",
+              text: "Describe what is shown in this screenshot from a YouTube video. Focus on any educational content, diagrams, text, or key visuals. Be concise (2-3 sentences).",
+            },
+          ],
         },
-      },
-      "Describe what is shown in this screenshot from a YouTube video. Focus on any educational content, diagrams, text, or key visuals.",
-    ]);
+      ],
+      max_tokens: 300,
+    });
 
-    const description = result.response.text();
-    console.log("📡 Gemini Description:", description.substring(0, 200) + "...");
+    const description = response.choices[0]?.message?.content || "No description generated.";
+    console.log("📡 Groq Vision Description:", description.substring(0, 200) + "...");
     return description;
   } catch (error) {
-    console.error(
-      "🔥 Gemini API Error:",
-      error?.response?.data || error.message
-    );
-    return "Failed to generate description.";
+    const msg = error?.message || '';
+    if (msg.includes('429') || msg.includes('quota') || msg.includes('Too Many Requests')) {
+      console.warn('⚠️ Groq quota exceeded — skipping description.');
+      return 'AI description unavailable (quota exceeded). Screenshot captured successfully.';
+    }
+    console.error('🔥 Groq Vision Error:', msg);
+    return 'AI description unavailable.';
   }
 };
 

@@ -1556,9 +1556,8 @@ Unlike traditional programming, where explicit instructions are provided, machin
                     <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                       <p>
                         {videoExplanations[Math.floor(selectedTimestamp)] ||
-                          `At${formatTime(selectedTimestamp)},${
-                            selectedTimestampData?.description?.scene
-                          }`}
+                          selectedTimestampData?.description ||
+                          `No description available for ${formatTime(selectedTimestamp)}.`}
                       </p>
                     </div>
                   </div>
