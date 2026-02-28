@@ -43,6 +43,9 @@ import {
   Link,
   Info,
   Loader2,
+  Phone,
+  ChevronUp,
+  Globe,
 } from "lucide-react";
 import {
   BackgroundBeams,
@@ -99,6 +102,12 @@ export default function PlaybackApp() {
   const [timestamps, setTimestamps] = useState([]);
   const [keywords, setKeywords] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [showCallMentor, setShowCallMentor] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState("");
+  const [isCalling, setIsCalling] = useState(false);
+  const [extractedAudioPath, setExtractedAudioPath] = useState("");
+  const [isExtractingAudio, setIsExtractingAudio] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState("");
   console.log(selectedTimestampData);
 
   const videoRef = useRef(null);
@@ -294,12 +303,39 @@ Unlike traditional programming, where explicit instructions are provided, machin
     { title: "Future Trends in AI", time: 180 },
   ]);
 
-  const handleFileChange = (event) => {
+  const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (file) {
       const url = URL.createObjectURL(file);
       setVideoSrc(url);
       setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+
+      // Auto-extract audio from local video for voice cloning
+      setIsExtractingAudio(true);
+      setExtractedAudioPath("");
+      try {
+        const formData = new FormData();
+        formData.append("video", file);
+        const audioRes = await fetch("http://localhost:8000/api/video/extract-video-audio", {
+          method: "POST",
+          body: formData,
+        });
+        const audioData = await audioRes.json();
+        if (audioData.success) {
+          setExtractedAudioPath(audioData.filePath);
+          console.log("Audio extracted to:", audioData.filePath);
+          toast("Audio Extracted", {
+            description: "Audio ready for voice cloning.",
+          });
+        } else {
+          console.error("Audio extraction failed:", audioData.error);
+        }
+      } catch (audioErr) {
+        console.error("Audio extraction error:", audioErr);
+      } finally {
+        setIsExtractingAudio(false);
+      }
+      uploadAndTranscribeLocalVideo(file);
     }
   };
 
@@ -318,9 +354,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("video/")) {
-      const url = URL.createObjectURL(file);
-      setVideoSrc(url);
-      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+      uploadAndTranscribeLocalVideo(file);
     }
   };
 
@@ -578,6 +612,34 @@ Unlike traditional programming, where explicit instructions are provided, machin
       toast("YouTube Video Loaded", {
         description: "The video has been loaded successfully.",
       });
+
+      // Auto-extract audio in background for voice cloning
+      setIsExtractingAudio(true);
+      setExtractedAudioPath("");
+      try {
+        const audioRes = await fetch("http://localhost:8000/api/video/extract-youtube-audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            youtubeUrl: youtubeUrl,
+            videoTitle: data.notes?.substring(0, 50) || "youtube_video",
+          }),
+        });
+        const audioData = await audioRes.json();
+        if (audioData.success) {
+          setExtractedAudioPath(audioData.filePath);
+          console.log("Audio extracted to:", audioData.filePath);
+          toast("Audio Extracted", {
+            description: "Audio ready for voice cloning.",
+          });
+        } else {
+          console.error("Audio extraction failed:", audioData.error);
+        }
+      } catch (audioErr) {
+        console.error("Audio extraction error:", audioErr);
+      } finally {
+        setIsExtractingAudio(false);
+      }
     } else {
       toast("Invalid YouTube URL", {
         description: "Please enter a valid YouTube video URL.",
@@ -585,6 +647,49 @@ Unlike traditional programming, where explicit instructions are provided, machin
     }
 
     setLoading(false);
+  };
+
+  const uploadAndTranscribeLocalVideo = async (file) => {
+    setLoading(true);
+    try {
+      // Create blob URL for video preview
+      const url = URL.createObjectURL(file);
+      setVideoSrc(url);
+      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+
+      // Create FormData and upload to backend
+      const formData = new FormData();
+      formData.append("video_file", file);
+
+      const response = await fetch("http://localhost:5001/transcribe_local_video", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      
+      // Set state with returned data (same as YouTube)
+      setTranscript(data.notes);
+      setKeywords(data.keywords.split(",").map((keyword) => keyword.trim()));
+      setTimestamps(data.transcript_with_timestamps);
+      setVideoData(data);
+      
+      toast("Video Uploaded & Transcribed", {
+        description: "The video has been processed successfully.",
+      });
+    } catch (error) {
+      console.error("Error uploading video:", error);
+      toast("Upload Failed", {
+        description: error.message || "Failed to process the video. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   console.log(keywords, timestamps);
@@ -1171,6 +1276,202 @@ Unlike traditional programming, where explicit instructions are provided, machin
                   )}
                 </div>
               </BackgroundGradient>
+
+              {/* Call Mentor */}
+              {(youtubeVideoId || videoSrc) && (
+                <div className="mt-6 bg-white dark:bg-slate-900 rounded-xl shadow-md p-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-medium flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-green-500" />
+                      AI Mentor Call
+                    </h3>
+                    <Button
+                      variant={showCallMentor ? "outline" : "default"}
+                      size="sm"
+                      onClick={() => {
+                        setShowCallMentor(!showCallMentor);
+                        if (showCallMentor) {
+                          setSelectedLanguage("");
+                          setIsCalling(false);
+                        }
+                      }}
+                      className={!showCallMentor ? "bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white" : ""}
+                    >
+                      {showCallMentor ? (
+                        <>
+                          <ChevronUp className="h-4 w-4 mr-1" />
+                          Close
+                        </>
+                      ) : (
+                        <>
+                          <Phone className="h-4 w-4 mr-1" />
+                          Call Mentor
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  {showCallMentor && (
+                    <div className="mt-4 space-y-4">
+                      {/* Audio extraction status */}
+                      {isExtractingAudio && (
+                        <div className="flex items-center gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-sm text-blue-700 dark:text-blue-400">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Extracting audio from video for voice cloning...
+                        </div>
+                      )}
+                      {extractedAudioPath && !isExtractingAudio && (
+                        <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-sm text-green-700 dark:text-green-400">
+                          <span>✓</span>
+                          Audio extracted and ready for voice cloning
+                        </div>
+                      )}
+
+                      {/* Phone number input */}
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-green-500" />
+                          Your Phone Number
+                        </label>
+                        <Input
+                          type="tel"
+                          placeholder="+1234567890"
+                          value={phoneNumber}
+                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          className="mt-1"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">Enter number with country code (e.g. +91...)</p>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                          <Globe className="h-4 w-4 text-purple-500" />
+                          Select Language
+                        </label>
+                        <div className="grid grid-cols-2 gap-2 mt-2">
+                          {[
+                            { code: "en", label: "English", flag: "🇬🇧" },
+                            { code: "hi", label: "Hindi", flag: "🇮🇳" },
+                            { code: "mr", label: "Marathi", flag: "🇮🇳" },
+                            { code: "es", label: "Spanish", flag: "🇪🇸" },
+                          ].map((lang) => (
+                            <button
+                              key={lang.code}
+                              onClick={() => setSelectedLanguage(lang.code)}
+                              className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-all text-sm font-medium ${
+                                selectedLanguage === lang.code
+                                  ? "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
+                                  : "border-gray-200 dark:border-gray-700 hover:border-green-300 dark:hover:border-green-600"
+                              }`}
+                            >
+                              <span className="text-lg">{lang.flag}</span>
+                              {lang.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <Button
+                        onClick={async () => {
+                          if (!selectedLanguage) {
+                            toast("Please select a language first", { type: "error" });
+                            return;
+                          }
+                          if (!phoneNumber || phoneNumber.trim().length < 8) {
+                            toast("Please enter a valid phone number", { type: "error" });
+                            return;
+                          }
+                          if (!extractedAudioPath) {
+                            toast("Audio not yet extracted. Please wait for extraction to complete.", { type: "error" });
+                            return;
+                          }
+
+                          setIsCalling(true);
+                          const langName = { en: "English", hi: "Hindi", mr: "Marathi", es: "Spanish" }[selectedLanguage];
+                          toast(`Starting voice clone + call workflow in ${langName}...`, { type: "success" });
+
+                          try {
+                            // Send workflow request with audioFilePath (audio already on server)
+                            const workflowRes = await fetch("http://localhost:8000/api/workflow/complete-workflow", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                voiceName: `mentor_${youtubeVideoId || "local"}_${Date.now()}`,
+                                voiceDescription: `Teaching mentor voice extracted from video, speaks ${langName}`,
+                                accent: selectedLanguage === "hi" || selectedLanguage === "mr" ? "indian" : selectedLanguage === "es" ? "spanish" : "american",
+                                phoneNumber: phoneNumber.trim(),
+                                patientName: user?.name || "Student",
+                                firstMessage: "Hello! I'm your AI mentor. Let's discuss what you've been learning. How can I help you today?",
+                                audioFilePath: extractedAudioPath,
+                              }),
+                            });
+                            const workflowData = await workflowRes.json();
+
+                            if (workflowData.success) {
+                              toast("Call placed successfully!", {
+                                description: `AI Mentor is calling you at ${phoneNumber}`,
+                              });
+                            } else {
+                              toast("Workflow failed", {
+                                description: workflowData.error || "Something went wrong",
+                              });
+                              setIsCalling(false);
+                            }
+                          } catch (err) {
+                            console.error("Call Mentor workflow error:", err);
+                            toast("Error starting call", {
+                              description: err.message,
+                            });
+                            setIsCalling(false);
+                          }
+                        }}
+                        disabled={!selectedLanguage || isCalling || isExtractingAudio || !extractedAudioPath}
+                        className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-medium py-3 disabled:opacity-50"
+                      >
+                        {isCalling ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Connecting...
+                          </>
+                        ) : isExtractingAudio ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Extracting Audio...
+                          </>
+                        ) : (
+                          <>
+                            <Phone className="h-4 w-4 mr-2" />
+                            Start Call
+                          </>
+                        )}
+                      </Button>
+
+                      {isCalling && (
+                        <div className="flex items-center justify-center gap-3 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                          <div className="relative">
+                            <div className="w-3 h-3 bg-green-500 rounded-full animate-ping absolute"></div>
+                            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                          </div>
+                          <span className="text-sm font-medium text-green-700 dark:text-green-400">
+                            Call in progress...
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setIsCalling(false);
+                              toast("Call ended", { type: "info" });
+                            }}
+                            className="ml-auto text-red-600 border-red-300 hover:bg-red-50"
+                          >
+                            End Call
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Hidden canvas for screenshots */}
               <canvas ref={canvasRef} className="hidden"></canvas>

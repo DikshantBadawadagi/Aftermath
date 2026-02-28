@@ -1,13 +1,20 @@
 require('dotenv').config();
 require('express-async-errors');
+const fs = require('fs');
+const authRouter = require('./routes/auth');
+const screenshotRoutes = require('./routes/screenshotRoutes');
+const elevenLabsRoutes = require('./routes/elevenLabsRoutes');
+const vapiAssistantRoutes = require('./routes/vapiAssistantRoutes');
+const workflowRoutes = require('./routes/workflowRoutes');
+const therapyRoutes = require('./routes/therapyRoutes');
+const videoRoutes = require('./routes/videoRoutes');
+
+// extra security packages
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const axios = require('axios');
 const path = require('path');
-
-const authRouter = require('./routes/auth');
-const screenshotRoutes = require('./routes/screenshotRoutes');
 const booksRouter = require('./routes/books');
 const libraryRouter = require('./routes/library');
 const chatRouter = require('./routes/chat');
@@ -25,8 +32,24 @@ app.use(express.json());
 app.use(cors());
 app.use(morgan('dev'));
 
+// Ensure uploads directories exist
+const uploadsAudioDir = path.join(__dirname, '../uploads/audio');
+const uploadsVideoDir = path.join(__dirname, '../uploads/video');
+const uploadsTempDir = path.join(__dirname, '../uploads/temp');
+if (!fs.existsSync(uploadsAudioDir)) {
+  fs.mkdirSync(uploadsAudioDir, { recursive: true });
+}
+if (!fs.existsSync(uploadsVideoDir)) {
+  fs.mkdirSync(uploadsVideoDir, { recursive: true });
+}
+if (!fs.existsSync(uploadsTempDir)) {
+  fs.mkdirSync(uploadsTempDir, { recursive: true });
+}
+
 // Add this middleware to serve files from the temp directory
 app.use('/screenshots', express.static(path.join(__dirname, '../frontend/temp')));
+// Serve uploaded audio files statically
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/', (req, res) => {
   res.send('FSD 5');
@@ -37,12 +60,16 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Routes
+app.use('/api/video', videoRoutes);
 app.use('/api/screenshots', screenshotRoutes);
 app.use('/api/auth', authRouter);
 app.use('/api/books', booksRouter);
 app.use('/api/library', libraryRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/elevenlabs', elevenLabsRoutes);
+app.use('/api/vapi', vapiAssistantRoutes);
+app.use('/api/workflow', workflowRoutes);
+app.use('/api/therapy', therapyRoutes);
 
 // YouTube Search Helper
 async function searchYouTube(keywords) {

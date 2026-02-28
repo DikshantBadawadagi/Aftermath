@@ -18,8 +18,8 @@ index = pc.Index("synergy")
 def store_embeddings(json_file = "transcripts_with_timestamps.json", namespace="ns1"):
     """Clear existing data, load JSON, generate embeddings, and upsert to Pinecone."""
     # Delete all vectors in the namespace before inserting new ones
-    # index.delete(delete_all=True, namespace=namespace)
-    # print(f"Cleared all data in namespace '{namespace}'")
+    index.delete(delete_all=True, namespace=namespace)
+    print(f"Cleared all data in namespace '{namespace}'")
     
     # Load JSON file
     with open(json_file, "r") as f:
@@ -50,7 +50,7 @@ def query_pinecone(query, namespace="ns1", top_k=2):
     """Query Pinecone and generate an answer using relevant documents."""
     # Generate query embedding
     query_embedding = pc.inference.embed(
-        model="multilingual-e5-large",
+        model="llama-text-embed-v2",
         inputs=[query],
         parameters={"input_type": "query"}
     )
