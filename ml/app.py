@@ -350,7 +350,14 @@ def filter_and_group_data(data, keyword):
     
     return grouped_data
 
-data = load_data('C:/Users/admin/Downloads/data.jsonl')
+# Load data only if file exists (optional feature for /filter_posts endpoint)
+data = None
+data_filepath = 'C:/Users/admin/Downloads/data.jsonl'
+if os.path.exists(data_filepath):
+    data = load_data(data_filepath)
+    logger.info(f"✅ Loaded data from {data_filepath}")
+else:
+    logger.warning(f"⚠️ Data file not found: {data_filepath}. /filter_posts endpoint will not work.")
 
 @app.route('/filter_posts', methods=['GET'])
 def filter_posts():
@@ -359,6 +366,10 @@ def filter_posts():
     logger.info("=" * 60)
     
     try:
+        if data is None:
+            logger.error("❌ Data not loaded. Please provide data.jsonl file.")
+            return jsonify({"error": "Data file not available. Please configure the data file path."}), 503
+        
         keyword = request.args.get('keyword')
         logger.info(f"🔍 Filtering keyword: {keyword}")
         

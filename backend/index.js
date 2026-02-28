@@ -1,26 +1,29 @@
 require('dotenv').config();
 require('express-async-errors');
+const express = require('express');
+const cors = require('cors');
+const morgan = require('morgan');
+const axios = require('axios');
+const path = require('path');
+
 const authRouter = require('./routes/auth');
 const screenshotRoutes = require('./routes/screenshotRoutes');
+const booksRouter = require('./routes/books');
+const libraryRouter = require('./routes/library');
+const chatRouter = require('./routes/chat');
 
-// extra security packages
-const cors = require('cors');
-const axios = require('axios');
-
-const authenticator = require("./middleware/authentication");
-const express = require('express');
-const path = require('path');
-const app = express();
-// connectDB
 const connectDB = require('./db/connect');
+const { initChroma } = require('./services/vectorstore.js');
 
-// error handler
 const notFoundMiddleware = require('./middleware/not-found');
 const errorHandlerMiddleware = require('./middleware/error-handler');
+
+const app = express();
 
 // middleware
 app.use(express.json());
 app.use(cors());
+app.use(morgan('dev'));
 
 // Add this middleware to serve files from the temp directory
 app.use('/screenshots', express.static(path.join(__dirname, '../frontend/temp')));
@@ -29,8 +32,17 @@ app.get('/', (req, res) => {
   res.send('FSD 5');
 });
 
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Routes
 app.use('/api/screenshots', screenshotRoutes);
 app.use('/api/auth', authRouter);
+app.use('/api/books', booksRouter);
+app.use('/api/library', libraryRouter);
+app.use('/api/chat', chatRouter);
 
 // YouTube Search Helper
 async function searchYouTube(keywords) {
@@ -101,6 +113,12 @@ app.get('/search', async (req, res) => {
   }
 });
 
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: err.message || 'Internal server error' });
+});
+
 // error handling middleware
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);
@@ -109,11 +127,24 @@ const port = process.env.PORT || 8000;
 
 const start = async () => {
   try {
-    // Connect to the database
+    // Initialize ChromaDB (non-fatal — retries lazily on first use)
+    try {
+      await initChroma();
+      console.log('✅ ChromaDB connected');
+    } catch (chromaErr) {
+      console.warn('⚠️  ChromaDB unavailable at startup (will retry on first use):', chromaErr.message);
+    }
+
+    // Connect to MongoDB
     await connectDB(process.env.MONGO_URI);
-    app.listen(port, () => console.log(`Server is listening on port ${port}...`));
+    console.log('✅ MongoDB connected');
+
+    app.listen(port, () => {
+      console.log(`🚀 Server running on http://localhost:${port}`);
+    });
   } catch (error) {
-    console.error(error);
+    console.error('❌ Failed to start server:', error.message);
+    process.exit(1);
   }
 };
 

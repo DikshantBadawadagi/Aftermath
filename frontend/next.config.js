@@ -4,7 +4,7 @@ const nextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:8000/api/:path*", // Change to your backend API URL
+        destination: "http://localhost:3001/api/:path*", // Backend API
       },
     ];
   },

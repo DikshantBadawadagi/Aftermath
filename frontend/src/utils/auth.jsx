@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "http://localhost:8000/api/auth"; // Change this to your backend URL
+const API_URL = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/api/auth`;
 
 // Login function
 export const login = async (email, password) => {

@@ -610,7 +610,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
         // Call the backend API to get the screenshot
         const response = await fetch(
-          "http://localhost:8000/api/screenshots/youtube",
+          "http://localhost:3001/api/screenshots/youtube",
           {
             method: "POST",
             headers: {
@@ -647,7 +647,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
             // Create a URL that can be displayed immediately in the browser
             // For development purposes, we can use the timestamp to force a reload and bypass cache
             const timestamp = new Date().getTime();
-            const screenshotUrl = `http://localhost:8000/screenshots/${filename}?t=${timestamp}`;
+            const screenshotUrl = `http://localhost:3001/screenshots/${filename}?t=${timestamp}`;
 
             // Add to screenshots array with proper URL
             const newScreenshot = {
@@ -815,7 +815,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
               <Button variant="ghost" className="text-sm">
                 Discover
               </Button>
-              <Button variant="ghost" className="text-sm">
+              <Button variant="ghost" className="text-sm" onClick={() => router.push("/library")}>
                 Library
               </Button>
               <Button variant="ghost" className="text-sm">
