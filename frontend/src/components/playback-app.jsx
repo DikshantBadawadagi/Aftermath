@@ -335,6 +335,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
       } finally {
         setIsExtractingAudio(false);
       }
+      uploadAndTranscribeLocalVideo(file);
     }
   };
 
@@ -353,9 +354,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("video/")) {
-      const url = URL.createObjectURL(file);
-      setVideoSrc(url);
-      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+      uploadAndTranscribeLocalVideo(file);
     }
   };
 
@@ -648,6 +647,49 @@ Unlike traditional programming, where explicit instructions are provided, machin
     }
 
     setLoading(false);
+  };
+
+  const uploadAndTranscribeLocalVideo = async (file) => {
+    setLoading(true);
+    try {
+      // Create blob URL for video preview
+      const url = URL.createObjectURL(file);
+      setVideoSrc(url);
+      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+
+      // Create FormData and upload to backend
+      const formData = new FormData();
+      formData.append("video_file", file);
+
+      const response = await fetch("http://localhost:5001/transcribe_local_video", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      
+      // Set state with returned data (same as YouTube)
+      setTranscript(data.notes);
+      setKeywords(data.keywords.split(",").map((keyword) => keyword.trim()));
+      setTimestamps(data.transcript_with_timestamps);
+      setVideoData(data);
+      
+      toast("Video Uploaded & Transcribed", {
+        description: "The video has been processed successfully.",
+      });
+    } catch (error) {
+      console.error("Error uploading video:", error);
+      toast("Upload Failed", {
+        description: error.message || "Failed to process the video. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   console.log(keywords, timestamps);
