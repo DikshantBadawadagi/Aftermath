@@ -37,39 +37,48 @@ const captureYouTubeScreenshot = async (req, res) => {
         "--disable-gpu",
         "--disable-dev-shm-usage",
         "--autoplay-policy=no-user-gesture-required",
+        "--disable-features=IsolateOrigins,site-per-process",
       ],
     });
 
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 720 });
 
-    // Set a realistic user agent to avoid YouTube blocking
+    // Use a realistic user agent to avoid YouTube blocking
     await page.setUserAgent(
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     );
 
-    const embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&start=${Math.floor(
-      timestamp
-    )}&controls=0&modestbranding=1`;
-    console.log(`🔗 Navigating to: ${embedUrl}`);
+    // Use the full watch URL — embed URLs trigger Error 153 for videos
+    // that have third-party embedding disabled by the owner.
+    // The watch page has no such restriction.
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(timestamp)}s`;
+    console.log(`🔗 Navigating to: ${watchUrl}`);
 
-    await page.goto(embedUrl, { waitUntil: "networkidle2", timeout: 30000 });
+    await page.goto(watchUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+
+    // Dismiss cookie/consent banners if present
+    try {
+      await page.waitForSelector('button[aria-label*="Accept"], button[aria-label*="Agree"], form[action*="consent"] button', { timeout: 3000 });
+      await page.click('button[aria-label*="Accept"], button[aria-label*="Agree"], form[action*="consent"] button');
+      console.log("🍪 Dismissed consent banner");
+    } catch (_) { /* no banner */ }
 
     console.log("⏳ Waiting for video element...");
-    await page.waitForSelector("video", { timeout: 15000 });
+    await page.waitForSelector("video", { timeout: 20000 });
 
-    // Ensure video is playing and seek to the correct timestamp
+    // Mute, seek to timestamp, and play
     await page.evaluate((ts) => {
       const video = document.querySelector("video");
       if (video) {
         video.muted = true;
         video.currentTime = ts;
-        video.play();
+        video.play().catch(() => {});
       }
     }, timestamp);
 
-    console.log("🎥 Video loaded. Waiting for rendering...");
-    await new Promise((resolve) => setTimeout(resolve, 7000));
+    console.log("🎥 Video loaded. Waiting for frame to render...");
+    await new Promise((resolve) => setTimeout(resolve, 4000));
 
     // Check if video element is visible and has dimensions
     const videoInfo = await page.evaluate(() => {
@@ -89,12 +98,12 @@ const captureYouTubeScreenshot = async (req, res) => {
     let screenshot;
 
     if (videoInfo && videoInfo.width > 0 && videoInfo.height > 0) {
-      // Video element is visible, screenshot it directly
+      // Screenshot just the video element (no YouTube UI chrome)
       const videoElement = await page.$("video");
       screenshot = await videoElement.screenshot({ type: "png" });
       console.log("✅ Captured video element screenshot");
     } else {
-      // Fallback: take a full page screenshot (crop the video area)
+      // Fallback: full page screenshot cropped to viewport
       console.log("⚠️ Video element not visible. Capturing full page...");
       screenshot = await page.screenshot({
         type: "png",

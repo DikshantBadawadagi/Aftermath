@@ -573,6 +573,22 @@ Unlike traditional programming, where explicit instructions are provided, machin
     }
   };
 
+  // Clear all video-context state before loading a new video
+  const clearVideoState = () => {
+    setTranscript("");
+    setKeywords([]);
+    setTimestamps([]);
+    setTopics([]);
+    setChatMessages([]);
+    setVideoData(undefined);
+    setExtractedAudioPath("");
+    setSelectedTimestampData(undefined);
+    setSelectedTimestampObject(undefined);
+    setScreenshots([]);
+    setVideoExplanations({});
+    setSelectedTimestamp(null);
+  };
+
   // Extract YouTube video ID from URL
   const extractYoutubeId = (url) => {
     const regExp =
@@ -584,6 +600,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
   // Handle YouTube URL submission
   const handleYoutubeUrlSubmit = async (e) => {
     e.preventDefault();
+    clearVideoState();
     setLoading(true);
     const videoId = extractYoutubeId(youtubeUrl);
 
@@ -650,6 +667,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
   };
 
   const uploadAndTranscribeLocalVideo = async (file) => {
+    clearVideoState();
     setLoading(true);
     try {
       // Create blob URL for video preview
@@ -737,8 +755,8 @@ Unlike traditional programming, where explicit instructions are provided, machin
         console.log("Screenshot response:", responseData);
         setSelectedTimestampData(responseData);
         if (responseData.success && responseData.filePath) {
-          // Extract just the filename from the full path
-          const filename = responseData.filePath.split("/").pop();
+          // Extract just the filename — split on both / and \ (Windows paths use backslashes)
+          const filename = responseData.filePath.split(/[/\\]/).pop();
 
           // Add small delay to ensure file is written
           await new Promise((resolve) => setTimeout(resolve, 500));
