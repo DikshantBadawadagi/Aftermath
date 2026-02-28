@@ -1,5 +1,5 @@
 const express = require('express');
-const { getBookById, downloadBookText } = require('../services/gutenberg.js');
+const { getBookById, downloadBookText } = require('../services/openlibrary.js');
 const { parseBookIntoChunks } = require('../services/epub.js');
 const { getBatchEmbeddings } = require('../services/ollama.js');
 const {
@@ -22,8 +22,18 @@ const processingJobs = new Map();
  */
 router.post('/process', async (req, res, next) => {
   try {
+    console.log('📤 /api/library/process POST received');
+    console.log('   Raw req.body:', req.body);
+    console.log('   Raw req.body keys:', Object.keys(req.body));
+    
     const { book_id, force = false } = req.body;
-    if (!book_id) return res.status(400).json({ error: 'book_id is required' });
+    console.log('   Destructured book_id:', book_id, '| type:', typeof book_id);
+    console.log('   Destructured force:', force);
+    
+    if (!book_id) {
+      console.log('❌ book_id validation failed - not provided');
+      return res.status(400).json({ error: 'book_id is required' });
+    }
 
     const bookIdStr = String(book_id);
 

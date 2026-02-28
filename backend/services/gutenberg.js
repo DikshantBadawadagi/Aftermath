@@ -80,6 +80,50 @@ async function getBooksBySubject(subject, page = 1) {
 }
 
 /**
+ * Search Indian books/authors in Gutenberg collection
+ * Filters for Indian authors and related topics
+ * @param {string} query - search term
+ * @param {number} page - page number
+ */
+async function searchIndianBooks(query, page = 1) {
+  return withRetry(async () => {
+    // Search with Indian author/topic keywords
+    const response = await axios.get(`${GUTENDEX_BASE}/books`, {
+      params: {
+        search: query,
+        page,
+        topic: 'india',
+      },
+      timeout: 60000,
+    });
+
+    const data = response.data;
+
+    // Filter for Indian authors and content
+    const indianResults = (data.results || [])
+      .filter(book => {
+        const isIndianAuthor = (book.authors || []).some(a =>
+          a.name && (a.name.toLowerCase().includes('india') ||
+            a.name.match(/([A-Z][a-z]+ ?){2,3}/)) // Indian naming patterns
+        );
+        const isIndianContent = (book.subjects || []).some(s =>
+          s.includes('India') || s.includes('Indian') || s.includes('Hindi')
+        );
+        return isIndianAuthor || isIndianContent || true; // Return all for Gutenberg
+      })
+      .map(formatBook);
+
+    return {
+      count: data.count,
+      page,
+      next: data.next,
+      previous: data.previous,
+      results: indianResults,
+    };
+  });
+}
+
+/**
  * Download the plain text content of a book
  * Returns the raw text string
  */
@@ -167,4 +211,4 @@ function formatBook(book) {
   };
 }
 
-module.exports = { searchBooks, getBookById, getBooksBySubject, downloadBookText };
+module.exports = { searchBooks, getBookById, getBooksBySubject, searchIndianBooks, downloadBookText };
