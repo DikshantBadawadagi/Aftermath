@@ -105,6 +105,9 @@ export default function PlaybackApp() {
   const [showCallMentor, setShowCallMentor] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [isCalling, setIsCalling] = useState(false);
+  const [extractedAudioPath, setExtractedAudioPath] = useState("");
+  const [isExtractingAudio, setIsExtractingAudio] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState("");
   console.log(selectedTimestampData);
 
   const videoRef = useRef(null);
@@ -300,12 +303,38 @@ Unlike traditional programming, where explicit instructions are provided, machin
     { title: "Future Trends in AI", time: 180 },
   ]);
 
-  const handleFileChange = (event) => {
+  const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (file) {
       const url = URL.createObjectURL(file);
       setVideoSrc(url);
       setYoutubeVideoId(""); // Clear YouTube video if local file is selected
+
+      // Auto-extract audio from local video for voice cloning
+      setIsExtractingAudio(true);
+      setExtractedAudioPath("");
+      try {
+        const formData = new FormData();
+        formData.append("video", file);
+        const audioRes = await fetch("http://localhost:8000/api/video/extract-video-audio", {
+          method: "POST",
+          body: formData,
+        });
+        const audioData = await audioRes.json();
+        if (audioData.success) {
+          setExtractedAudioPath(audioData.filePath);
+          console.log("Audio extracted to:", audioData.filePath);
+          toast("Audio Extracted", {
+            description: "Audio ready for voice cloning.",
+          });
+        } else {
+          console.error("Audio extraction failed:", audioData.error);
+        }
+      } catch (audioErr) {
+        console.error("Audio extraction error:", audioErr);
+      } finally {
+        setIsExtractingAudio(false);
+      }
     }
   };
 
@@ -584,6 +613,34 @@ Unlike traditional programming, where explicit instructions are provided, machin
       toast("YouTube Video Loaded", {
         description: "The video has been loaded successfully.",
       });
+
+      // Auto-extract audio in background for voice cloning
+      setIsExtractingAudio(true);
+      setExtractedAudioPath("");
+      try {
+        const audioRes = await fetch("http://localhost:8000/api/video/extract-youtube-audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            youtubeUrl: youtubeUrl,
+            videoTitle: data.notes?.substring(0, 50) || "youtube_video",
+          }),
+        });
+        const audioData = await audioRes.json();
+        if (audioData.success) {
+          setExtractedAudioPath(audioData.filePath);
+          console.log("Audio extracted to:", audioData.filePath);
+          toast("Audio Extracted", {
+            description: "Audio ready for voice cloning.",
+          });
+        } else {
+          console.error("Audio extraction failed:", audioData.error);
+        }
+      } catch (audioErr) {
+        console.error("Audio extraction error:", audioErr);
+      } finally {
+        setIsExtractingAudio(false);
+      }
     } else {
       toast("Invalid YouTube URL", {
         description: "Please enter a valid YouTube video URL.",
@@ -1214,6 +1271,36 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
                   {showCallMentor && (
                     <div className="mt-4 space-y-4">
+                      {/* Audio extraction status */}
+                      {isExtractingAudio && (
+                        <div className="flex items-center gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-sm text-blue-700 dark:text-blue-400">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Extracting audio from video for voice cloning...
+                        </div>
+                      )}
+                      {extractedAudioPath && !isExtractingAudio && (
+                        <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-sm text-green-700 dark:text-green-400">
+                          <span>✓</span>
+                          Audio extracted and ready for voice cloning
+                        </div>
+                      )}
+
+                      {/* Phone number input */}
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-green-500" />
+                          Your Phone Number
+                        </label>
+                        <Input
+                          type="tel"
+                          placeholder="+1234567890"
+                          value={phoneNumber}
+                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          className="mt-1"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">Enter number with country code (e.g. +91...)</p>
+                      </div>
+
                       <div>
                         <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
                           <Globe className="h-4 w-4 text-purple-500" />
@@ -1243,27 +1330,71 @@ Unlike traditional programming, where explicit instructions are provided, machin
                       </div>
 
                       <Button
-                        onClick={() => {
+                        onClick={async () => {
                           if (!selectedLanguage) {
                             toast("Please select a language first", { type: "error" });
                             return;
                           }
+                          if (!phoneNumber || phoneNumber.trim().length < 8) {
+                            toast("Please enter a valid phone number", { type: "error" });
+                            return;
+                          }
+                          if (!extractedAudioPath) {
+                            toast("Audio not yet extracted. Please wait for extraction to complete.", { type: "error" });
+                            return;
+                          }
+
                           setIsCalling(true);
-                          // TODO: integrate actual call/voice logic here
-                          toast(`Connecting to AI Mentor in ${{
-                            en: "English",
-                            hi: "Hindi",
-                            mr: "Marathi",
-                            es: "Spanish",
-                          }[selectedLanguage]}...`, { type: "success" });
+                          const langName = { en: "English", hi: "Hindi", mr: "Marathi", es: "Spanish" }[selectedLanguage];
+                          toast(`Starting voice clone + call workflow in ${langName}...`, { type: "success" });
+
+                          try {
+                            // Send workflow request with audioFilePath (audio already on server)
+                            const workflowRes = await fetch("http://localhost:8000/api/workflow/complete-workflow", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                voiceName: `mentor_${youtubeVideoId || "local"}_${Date.now()}`,
+                                voiceDescription: `Teaching mentor voice extracted from video, speaks ${langName}`,
+                                accent: selectedLanguage === "hi" || selectedLanguage === "mr" ? "indian" : selectedLanguage === "es" ? "spanish" : "american",
+                                phoneNumber: phoneNumber.trim(),
+                                patientName: user?.name || "Student",
+                                firstMessage: "Hello! I'm your AI mentor. Let's discuss what you've been learning. How can I help you today?",
+                                audioFilePath: extractedAudioPath,
+                              }),
+                            });
+                            const workflowData = await workflowRes.json();
+
+                            if (workflowData.success) {
+                              toast("Call placed successfully!", {
+                                description: `AI Mentor is calling you at ${phoneNumber}`,
+                              });
+                            } else {
+                              toast("Workflow failed", {
+                                description: workflowData.error || "Something went wrong",
+                              });
+                              setIsCalling(false);
+                            }
+                          } catch (err) {
+                            console.error("Call Mentor workflow error:", err);
+                            toast("Error starting call", {
+                              description: err.message,
+                            });
+                            setIsCalling(false);
+                          }
                         }}
-                        disabled={!selectedLanguage || isCalling}
+                        disabled={!selectedLanguage || isCalling || isExtractingAudio || !extractedAudioPath}
                         className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-medium py-3 disabled:opacity-50"
                       >
                         {isCalling ? (
                           <>
                             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                             Connecting...
+                          </>
+                        ) : isExtractingAudio ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Extracting Audio...
                           </>
                         ) : (
                           <>
