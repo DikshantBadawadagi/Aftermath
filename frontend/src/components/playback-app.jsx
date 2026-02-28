@@ -1009,7 +1009,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
                   <Share className="h-4 w-4" />
                   Share
                 </Button>
-                <QuizModal keywords={keywords} />
+                <QuizModal keywords={keywords} notes={transcript} />
 
                 <Button
                   className="bg-purple-600 hover:bg-purple-700 gap-1"

@@ -9,12 +9,21 @@ import {
   DialogTrigger,
 } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
-export default function QuizModal({ keywords }) {
+export default function QuizModal({ keywords, notes }) {
   const [selectedTopic, setSelectedTopic] = useState("");
+  const router = useRouter();
 
-  const topics = ["Math", "Science", "History", "Geography"];
+  const handleStartQuiz = () => {
+    if (!selectedTopic) return;
+    // Store context in localStorage so the quiz page can use it for relevant questions
+    if (typeof window !== "undefined") {
+      localStorage.setItem("quizContext", notes || "");
+      localStorage.setItem("quizKeywords", keywords?.join(", ") || "");
+    }
+    router.push(`/test/quiz/${encodeURIComponent(selectedTopic)}`);
+  };
 
   return (
     <Dialog>
@@ -42,15 +51,13 @@ export default function QuizModal({ keywords }) {
           </SelectContent>
         </Select>
 
-        <Link
-          href={`/test/quiz/${selectedTopic}`}
-          className="w-full"
-          target="_blank"
+        <Button
+          className="bg-[#8200DA] w-full hover:bg-[#8200DA] hover:opacity-80"
+          onClick={handleStartQuiz}
+          disabled={!selectedTopic}
         >
-          <Button className="bg-[#8200DA] w-full hover:bg-[#8200DA] hover:opacity-80">
-            Take Quiz
-          </Button>
-        </Link>
+          Take Quiz
+        </Button>
       </DialogContent>
     </Dialog>
   );

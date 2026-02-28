@@ -25,10 +25,14 @@ export default function TakeQuizPage() {
   useEffect(() => {
     const fetchQuiz = async () => {
       try {
+        const quizContext = localStorage.getItem("quizContext") || "";
+        const quizKeywords = localStorage.getItem("quizKeywords") || "";
         const response = await axios.post(
           `http://localhost:5001/quiz`,
           {
             topic: `${decodedQuizId}`,
+            context: quizContext,
+            related_topics: quizKeywords,
           },
           {
             headers: {

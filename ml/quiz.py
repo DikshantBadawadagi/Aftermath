@@ -1,7 +1,7 @@
 import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
-from langchain_core.prompts import PromptTemplate
+from langchain_core.messages import HumanMessage
 
 # Load the GROQ API key from environment variables
 load_dotenv()
@@ -50,26 +50,45 @@ json_schema = {
 # Chain the LLM to the structured output
 structured_llm = llm.with_structured_output(json_schema)
 
-def generate_quiz(topic, num_questions):
+def generate_quiz(topic, num_questions, context="", related_topics=""):
     quiz_questions = []  # contains all the quiz questions
     history = ""
 
-    # Create a prompt template
-    prompt_template = PromptTemplate.from_template("""
-    You are a quiz generator. Generate a multiple-choice question (MCQ) on the topic of {topic}.
-    Provide the question, four options labeled a, b, c, and d, the correct answer along with the correct option, and a hint.
-    Ensure there are exactly four options.
-    THE FORMAT SHOULD BE LIKE THIS STRICTLY like the one specified in the schema.
-    Here are the questions that have already been generated:
-    {history}
-    THERE SHOULD BE NO DUPLICATE QUESTIONS STRICTLY.
-    So these questions or related questions should not be generated again. Every question should be unique.
-    """)
+    # Build context section — plain string, NOT a PromptTemplate (avoids {} parse errors)
+    context_section = ""
+    if context and context.strip():
+        # Truncate context to avoid token limits (keep first 3000 chars)
+        trimmed_context = context.strip()[:3000]
+        context_section = (
+            "\nThe quiz is based on the following educational content from a video:\n"
+            "---\n"
+            + trimmed_context
+            + "\n---\n"
+        )
+    elif related_topics and related_topics.strip():
+        context_section = f"\nThis quiz is part of a lesson that also covers: {related_topics}\n"
+
+    related_section = ""
+    if related_topics and related_topics.strip() and context_section:
+        related_section = f"\nThis topic is part of a broader lesson that also covers: {related_topics}\n"
 
     for _ in range(num_questions):
-        prompt = prompt_template.invoke({"topic": topic, "history": history})
-        response = structured_llm.invoke(prompt)
-        
+        # Build the full prompt as a plain Python string so curly braces in context don't break anything
+        prompt_text = (
+            f"You are a quiz generator for an educational platform."
+            f"{context_section}{related_section}"
+            f'\nGenerate a multiple-choice question specifically about "{topic}" based on what was actually taught in the content above.'
+            f"\n- The question should test understanding of concepts from the provided content, not generic trivia."
+            f"\n- If no content is provided, generate a meaningful conceptual question about {topic}."
+            f"\n- Provide the question, four options labeled a, b, c, and d, the correct answer, the correct option letter, and a helpful hint."
+            f"\n- Ensure there are exactly four options."
+            f"\n- THE FORMAT SHOULD STRICTLY match the schema."
+            f"\nHere are the questions already generated (avoid duplicates):\n{history}"
+            f"\nTHERE SHOULD BE NO DUPLICATE QUESTIONS STRICTLY."
+        )
+
+        response = structured_llm.invoke([HumanMessage(content=prompt_text)])
+
         # Check if the response contains the required keys
         if all(key in response for key in ["question", "correct_answer", "all_4_options", "hint"]):
             quiz_questions.append(response)

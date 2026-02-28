@@ -112,11 +112,13 @@ def quiz():
         data = request.get_json()
         topic = data.get("topic", "")
         num_questions = data.get("num_questions", 5)
+        context = data.get("context", "")
+        related_topics = data.get("related_topics", "")
 
         if not topic:
             return jsonify({"error": "No topic provided"}), 400
 
-        quiz_questions = generate_quiz(topic, num_questions)
+        quiz_questions = generate_quiz(topic, num_questions, context=context, related_topics=related_topics)
         return jsonify({"quiz_questions": quiz_questions}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
