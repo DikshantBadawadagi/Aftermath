@@ -16,7 +16,7 @@ function SearchPage({ query }) {
       setError('');
 
       try {
-        const response = await axios.get(`http://localhost:8000/search?keywords=${encodeURIComponent(query)}`);
+        const response = await axios.get(`http://localhost:3001/search?keywords=${encodeURIComponent(query)}`);
         setResults(response.data);
       } catch (err) {
         setError('Failed to fetch results. Please try again.');

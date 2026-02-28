@@ -350,8 +350,14 @@ def filter_and_group_data(data, keyword):
     
     return grouped_data
 
-# Commented out: This file doesn't exist and is not needed for the application
-# data = load_data('C:/Users/admin/Downloads/data.jsonl')
+# Load data only if file exists (optional feature for /filter_posts endpoint)
+data = None
+data_filepath = 'C:/Users/admin/Downloads/data.jsonl'
+if os.path.exists(data_filepath):
+    data = load_data(data_filepath)
+    logger.info(f"✅ Loaded data from {data_filepath}")
+else:
+    logger.warning(f"⚠️ Data file not found: {data_filepath}. /filter_posts endpoint will not work.")
 
 @app.route('/filter_posts', methods=['GET'])
 def filter_posts():
@@ -360,6 +366,10 @@ def filter_posts():
     logger.info("=" * 60)
     
     try:
+        if data is None:
+            logger.error("❌ Data not loaded. Please provide data.jsonl file.")
+            return jsonify({"error": "Data file not available. Please configure the data file path."}), 503
+        
         keyword = request.args.get('keyword')
         logger.info(f"🔍 Filtering keyword: {keyword}")
         
@@ -717,9 +727,12 @@ def extract_audio_from_video(video_path):
     """
     Extract audio from a video file using ffmpeg.
     Returns the path to the extracted audio file.
+    Uses imageio-ffmpeg for automatic binary management.
     """
     try:
         import subprocess
+        import os as os_module
+        import imageio_ffmpeg
         
         logger.info(f"📹 Loading video: {video_path}")
         
@@ -728,21 +741,34 @@ def extract_audio_from_video(video_path):
         
         logger.info(f"🎵 Extracting audio to: {audio_path}")
         
+        # Get FFmpeg path (auto-downloaded by imageio-ffmpeg)
+        FFMPEG_PATH = imageio_ffmpeg.get_ffmpeg_exe()
+        logger.info(f"✅ Using FFmpeg: {FFMPEG_PATH}")
+        
         # Use ffmpeg to extract audio
         command = [
-            'ffmpeg',
-            '-i', video_path,
-            '-q:a', '9',
-            '-n',  # Don't overwrite if exists
+            FFMPEG_PATH,
+            "-i", video_path,
+            "-vn",  # No video
+            "-acodec", "pcm_s16le",
+            "-ar", "16000",  # 16kHz sample rate (standard for speech)
+            "-ac", "1",  # Mono
+            "-y",  # Overwrite output
             audio_path
         ]
+        
+        # DEBUG: Print command before running
+        logger.info(f"🔧 Running command: {' '.join(command)}")
         
         # Run ffmpeg command
         result = subprocess.run(command, capture_output=True, text=True)
         
         if result.returncode != 0:
-            raise Exception(f"FFmpeg error: {result.stderr}")
+            logger.error(f"FFmpeg stdout: {result.stdout}")
+            logger.error(f"FFmpeg stderr: {result.stderr}")
+            raise Exception(f"FFmpeg error (code {result.returncode}): {result.stderr}")
         
+        logger.info(f"✅ Audio extracted successfully to: {audio_path}")
         return audio_path
     
     except Exception as e:

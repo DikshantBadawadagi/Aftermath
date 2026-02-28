@@ -79,7 +79,7 @@ export function AudioExtractionWithVoiceClone() {
 
       // Call the complete workflow endpoint
       const response = await axios.post(
-        'http://localhost:8000/api/workflow/complete-workflow',
+        'http://localhost:3001/api/workflow/complete-workflow',
         formData,
         {
           headers: { 'Content-Type': 'multipart/form-data' },

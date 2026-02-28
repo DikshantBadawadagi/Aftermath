@@ -316,7 +316,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
       try {
         const formData = new FormData();
         formData.append("video", file);
-        const audioRes = await fetch("http://localhost:8000/api/video/extract-video-audio", {
+        const audioRes = await fetch("http://localhost:3001/api/video/extract-video-audio", {
           method: "POST",
           body: formData,
         });
@@ -617,7 +617,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
       setIsExtractingAudio(true);
       setExtractedAudioPath("");
       try {
-        const audioRes = await fetch("http://localhost:8000/api/video/extract-youtube-audio", {
+        const audioRes = await fetch("http://localhost:3001/api/video/extract-youtube-audio", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -715,7 +715,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
         // Call the backend API to get the screenshot
         const response = await fetch(
-          "http://localhost:8000/api/screenshots/youtube",
+          "http://localhost:3001/api/screenshots/youtube",
           {
             method: "POST",
             headers: {
@@ -752,7 +752,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
             // Create a URL that can be displayed immediately in the browser
             // For development purposes, we can use the timestamp to force a reload and bypass cache
             const timestamp = new Date().getTime();
-            const screenshotUrl = `http://localhost:8000/screenshots/${filename}?t=${timestamp}`;
+            const screenshotUrl = `http://localhost:3001/screenshots/${filename}?t=${timestamp}`;
 
             // Add to screenshots array with proper URL
             const newScreenshot = {
@@ -920,7 +920,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
               <Button variant="ghost" className="text-sm">
                 Discover
               </Button>
-              <Button variant="ghost" className="text-sm">
+              <Button variant="ghost" className="text-sm" onClick={() => router.push("/library")}>
                 Library
               </Button>
               <Button variant="ghost" className="text-sm">
@@ -1392,7 +1392,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
 
                           try {
                             // Send workflow request with audioFilePath (audio already on server)
-                            const workflowRes = await fetch("http://localhost:8000/api/workflow/complete-workflow", {
+                            const workflowRes = await fetch("http://localhost:3001/api/workflow/complete-workflow", {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({
