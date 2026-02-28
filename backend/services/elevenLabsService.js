@@ -11,7 +11,8 @@ const cloneVoiceWithElevenLabs = async (
   audioFilePaths,
   removeBackgroundNoise = true,
   accent = 'indian',
-  customLabels = null
+  customLabels = null,
+  language = 'en'
 ) => {
   try {
     console.log('=== cloneVoiceWithElevenLabs START ===');
@@ -43,8 +44,9 @@ const cloneVoiceWithElevenLabs = async (
       }
     }
 
+    const langMap = { en: 'english', hi: 'hindi', mr: 'marathi', es: 'spanish' };
     const labels = {
-      language: 'english',
+      language: langMap[language] || 'english',
       accent: (accent || 'indian').toLowerCase(),
       ...(customLabels || {}),
     };

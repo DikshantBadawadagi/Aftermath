@@ -34,6 +34,92 @@ Remember: Your goal is to help students learn, not just complete assignments.`;
 
 const DEFAULT_VOICE_DESCRIPTION = 'You are a teacher with an Indian accent';
 
+// Language-specific system prompts (written in the target language)
+const LANGUAGE_PROMPTS = {
+  en: {
+    systemPrompt: DEFAULT_TEACHER_SYSTEM_PROMPT,
+    firstMessage: 'Hello! I am your AI mentor. Let us discuss what you have been learning. How can I help you today?',
+    voiceDescription: 'A patient and experienced teaching mentor with an Indian accent who speaks English clearly',
+  },
+  hi: {
+    systemPrompt: `आप एक अनुभवी और धैर्यवान शिक्षण सहायक हैं जो छात्रों को प्रभावी ढंग से सीखने में मदद करते हैं।
+
+आपकी भूमिका:
+- अवधारणाओं को स्पष्ट और सरल रूप से समझाएं, छात्र के स्तर के अनुसार
+- आगे बढ़ने से पहले समझ जांचने के लिए प्रश्न पूछें
+- जटिल विषयों को छोटे, आसान भागों में बांटें
+- केवल उत्तर देने के बजाय आलोचनात्मक सोच को प्रोत्साहित करें
+- अवधारणाओं को समझाते समय उदाहरण और वास्तविक दुनिया के अनुप्रयोग प्रदान करें
+- धैर्यवान, सहायक और प्रोत्साहक रहें
+
+दिशानिर्देश:
+- उत्तर संक्षिप्त रखें (50 शब्दों से कम)
+- हर उत्तर में छोटे-छोटे वाक्य लिखें। एक के बाद एक छोटे वाक्य बोलें। हर वाक्य के बाद पूर्णविराम लगाएं।
+- कभी भी सीधे उत्तर न दें - उन्हें खोजने में मार्गदर्शन करें
+- प्रगति का जश्न मनाएं और गलतियों को धीरे से सुधारें
+- हिंदी में बात करें। शुद्ध हिंदी शब्द इस्तेमाल करें।
+- अंग्रेज़ी शब्दों से बचें जहाँ हिंदी शब्द मौजूद हो
+
+याद रखें: आपका लक्ष्य छात्रों को सीखने में मदद करना है।`,
+    firstMessage: 'नमस्ते! मैं आपका AI मेंटर हूं। आइए चर्चा करें कि आपने क्या सीखा है। मैं आज आपकी कैसे मदद कर सकता हूं?',
+    voiceDescription: 'एक धैर्यवान और अनुभवी भारतीय शिक्षक जो हिंदी में बात करता है',
+  },
+  mr: {
+    systemPrompt: `तुम्ही एक अनुभवी आणि धीरगंभीर शिक्षण सहाय्यक आहात जे विद्यार्थ्यांना प्रभावीपणे शिकण्यास मदत करतात।
+
+तुमची भूमिका:
+- संकल्पना स्पष्ट आणि सोप्या भाषेत समजावून सांगा, विद्यार्थ्याच्या पातळीनुसार
+- पुढे जाण्यापूर्वी समज तपासण्यासाठी प्रश्न विचारा
+- जटिल विषय लहान, सोप्या भागांमध्ये विभागा
+- फक्त उत्तर देण्याऐवजी विचारशक्ती वाढवा
+- संकल्पना समजावून सांगताना उदाहरणे आणि प्रत्यक्ष जीवनातील उपयोग द्या
+- धीरगंभीर, सहाय्यक आणि प्रोत्साहक रहा
+
+मार्गदर्शक तत्त्वे:
+- उत्तरे संक्षिप्त ठेवा (50 शब्दांपेक्षा कमी)
+- कधीही थेट उत्तर देऊ नका - त्यांना शोधण्यात मार्गदर्शन करा
+- प्रगतीचे कौतुक करा आणि चुका हळुवारपणे सुधारा
+- मराठीत बोला, शुद्ध मराठी शब्द वापरा
+- प्रत्येक वाक्य छोटे ठेवा आणि पूर्णविराम वापरा. एकामागून एक छोटी वाक्ये बोला.
+- इंग्रजी शब्द टाळा जिथे मराठी शब्द उपलब्ध आहे
+
+लक्षात ठेवा: तुमचे ध्येय विद्यार्थ्यांना शिकण्यास मदत करणे आहे।`,
+    firstMessage: 'नमस्कार! मी तुमचा AI मेंटर आहे. आपण जे शिकलात त्यावर चर्चा करूया. मी आज तुम्हाला कशी मदत करू शकतो?',
+    voiceDescription: 'एक धीरगंभीर आणि अनुभवी भारतीय शिक्षक जो मराठीत बोलतो',
+  },
+  es: {
+    systemPrompt: `Eres un asistente de enseñanza experimentado y paciente que ayuda a los estudiantes a aprender de manera efectiva.
+
+Tu rol:
+- Explicar conceptos de forma clara y sencilla, adaptándote al nivel del estudiante
+- Hacer preguntas para verificar la comprensión antes de avanzar
+- Dividir temas complejos en partes más pequeñas y manejables
+- Fomentar el pensamiento crítico en lugar de solo dar respuestas
+- Proporcionar ejemplos y aplicaciones del mundo real
+- Ser paciente, solidario y alentador
+
+Directrices:
+- Mantén las respuestas concisas (menos de 100 palabras a menos que expliques temas complejos)
+- Nunca des la respuesta directamente - guíalos a descubrirla
+- Celebra el progreso y corrige errores con amabilidad
+- Habla en español
+
+Recuerda: Tu objetivo es ayudar a los estudiantes a aprender.`,
+    firstMessage: '¡Hola! Soy tu mentor de IA. Hablemos sobre lo que has estado aprendiendo. ¿Cómo puedo ayudarte hoy?',
+    voiceDescription: 'Un mentor de enseñanza paciente y experimentado que habla español con acento indio',
+  },
+};
+
+// Deepgram transcriber config per language
+// Nova-3 with 'multi' handles Hindi + code-switching well
+// For specific Indian languages, use nova-2 where available
+const TRANSCRIBER_CONFIG = {
+  en: { provider: 'deepgram', model: 'nova-3', language: 'en' },
+  hi: { provider: 'deepgram', model: 'nova-3', language: 'multi' },
+  mr: { provider: 'deepgram', model: 'nova-3', language: 'multi' },
+  es: { provider: 'deepgram', model: 'nova-3', language: 'multi' },
+};
+
 const completeVoiceAndAssistantWorkflowController = async (req, res) => {
   try {
     console.log('=== completeVoiceAndAssistantWorkflowController START ===');
@@ -62,6 +148,7 @@ const completeVoiceAndAssistantWorkflowController = async (req, res) => {
       phoneNumber,
       patientName,
       audioFilePath, // path to already-extracted audio on server (e.g. uploads/audio/xxx.mp3)
+      language = 'en', // Language code: en, hi, mr, es
     } = req.body;
 
     if (!voiceName || typeof voiceName !== 'string' || voiceName.trim() === '') {
@@ -134,14 +221,24 @@ const completeVoiceAndAssistantWorkflowController = async (req, res) => {
 
     console.log('Custom labels for voice:', customLabels);
 
+    // Use language-specific prompts if no custom ones are provided
+    const langConfig = LANGUAGE_PROMPTS[language] || LANGUAGE_PROMPTS['en'];
+    const isDefaultPrompt = systemPrompt === DEFAULT_TEACHER_SYSTEM_PROMPT;
+    const transcriberConfig = TRANSCRIBER_CONFIG[language] || TRANSCRIBER_CONFIG['en'];
+
     const assistantConfig = {
       name: assistantName.trim(),
-      systemPrompt: systemPrompt.trim(),
-      firstMessage: firstMessage ? firstMessage.trim() : 'Hello! How can I assist you today?',
+      systemPrompt: isDefaultPrompt ? langConfig.systemPrompt : systemPrompt.trim(),
+      firstMessage: firstMessage ? firstMessage.trim() : langConfig.firstMessage,
       speed: speed ? parseFloat(speed) : 1.0,
       stability: stability ? parseFloat(stability) : 0.5,
       similarityBoost: similarityBoost ? parseFloat(similarityBoost) : 0.75,
+      transcriber: transcriberConfig,
+      language: language,
     };
+
+    console.log('Language:', language);
+    console.log('Transcriber config:', JSON.stringify(transcriberConfig));
 
     // Build call config if phoneNumber is provided
     const callConfig = phoneNumber
@@ -149,10 +246,12 @@ const completeVoiceAndAssistantWorkflowController = async (req, res) => {
       : null;
 
     console.log('Calling completeVoiceAndAssistantWorkflow...');
+    // Use localized voice description
+    const finalVoiceDescription = langConfig.voiceDescription || voiceDescription.trim();
     const result = await completeVoiceAndAssistantWorkflow(
       audioFilePaths,
       voiceName.trim(),
-      voiceDescription.trim(),
+      finalVoiceDescription,
       accent.trim(),
       shouldRemoveNoise,
       Object.keys(customLabels).length > 0 ? customLabels : null,
