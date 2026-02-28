@@ -25,7 +25,8 @@ const completeVoiceAndAssistantWorkflow = async (
       audioFilePaths,
       removeBackgroundNoise,
       accent,
-      customLabels
+      customLabels,
+      assistantConfig.language || 'en'
     );
 
     if (!voiceResult.success) {
@@ -63,6 +64,7 @@ const completeVoiceAndAssistantWorkflow = async (
     console.log('=== COMPLETE WORKFLOW SUCCESSFUL ===\n');
 
     console.log('Step 4: Saving voice and assistant data to database...');
+    const langMap = { en: 'english', hi: 'hindi', mr: 'marathi', es: 'spanish' };
     const dbResult = await saveVoiceAssistant({
       voiceName,
       voiceId,
@@ -70,7 +72,7 @@ const completeVoiceAndAssistantWorkflow = async (
       accent,
       voiceLabels: customLabels
         ? {
-            language: 'english',
+            language: langMap[assistantConfig.language] || 'english',
             gender: customLabels.gender,
             age: customLabels.age,
             use_case: customLabels.use_case,
@@ -78,7 +80,7 @@ const completeVoiceAndAssistantWorkflow = async (
             style: customLabels.style,
           }
         : {
-            language: 'english',
+            language: langMap[assistantConfig.language] || 'english',
           },
       assistantId: assistantResult.assistantId,
       assistantName: assistantConfig.name,

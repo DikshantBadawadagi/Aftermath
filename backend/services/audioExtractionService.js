@@ -42,19 +42,31 @@ async function extractYoutubeAudio(youtubeUrl, videoTitle) {
     const command = `"${YT_DLP}" --ffmpeg-location "${ffmpegPath}" -f bestaudio --download-sections "*0:00-1:00" --extract-audio --audio-format mp3 --audio-quality 192K -o "${audioPath.replace(/\.mp3$/, '')}.%(ext)s" "${youtubeUrl}"`;
 
     console.log('Running extraction command:', command);
-    const { stdout, stderr } = await execAsync(command, { timeout: 120000 });
+
+    // yt-dlp may exit with non-zero code due to warnings even when download succeeds.
+    // So we capture stdout/stderr from the error object and check file existence ourselves.
+    let stdout = '', stderr = '';
+    try {
+      const result = await execAsync(command, { timeout: 180000 });
+      stdout = result.stdout;
+      stderr = result.stderr;
+    } catch (execError) {
+      stdout = execError.stdout || '';
+      stderr = execError.stderr || '';
+      console.log('yt-dlp exited with non-zero code (may still have succeeded). Checking for output file...');
+    }
     console.log('yt-dlp stdout:', stdout);
-    if (stderr) console.log('yt-dlp stderr:', stderr);
+    if (stderr) console.log('yt-dlp stderr (truncated):', stderr.slice(0, 500));
 
     // yt-dlp may output with slightly different name, try to find the file
     let finalAudioPath = audioPath;
     if (!fs.existsSync(finalAudioPath)) {
-      // Try looking for any mp3 file with our outputName
+      // Try any mp3 file with our outputName prefix
       const files = fs.readdirSync(audioDir).filter(f => f.startsWith(outputName) && f.endsWith('.mp3'));
       if (files.length > 0) {
         finalAudioPath = path.join(audioDir, files[0]);
       } else {
-        throw new Error(`Audio file was not created. yt-dlp output: ${stdout}`);
+        throw new Error(`Audio file was not created. yt-dlp output: ${stdout}\n${stderr.slice(0, 300)}`);
       }
     }
 

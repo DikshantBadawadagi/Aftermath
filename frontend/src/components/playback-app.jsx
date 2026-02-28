@@ -1398,11 +1398,12 @@ Unlike traditional programming, where explicit instructions are provided, machin
                               body: JSON.stringify({
                                 voiceName: `mentor_${youtubeVideoId || "local"}_${Date.now()}`,
                                 voiceDescription: `Teaching mentor voice extracted from video, speaks ${langName}`,
-                                accent: selectedLanguage === "hi" || selectedLanguage === "mr" ? "indian" : selectedLanguage === "es" ? "spanish" : "american",
+                                accent: "indian",
                                 phoneNumber: phoneNumber.trim(),
                                 patientName: user?.name || "Student",
                                 firstMessage: "Hello! I'm your AI mentor. Let's discuss what you've been learning. How can I help you today?",
                                 audioFilePath: extractedAudioPath,
+                                language: selectedLanguage,
                               }),
                             });
                             const workflowData = await workflowRes.json();

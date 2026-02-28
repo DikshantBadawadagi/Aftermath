@@ -21,7 +21,7 @@ const createVapiAssistantWithClonedVoice = async (voiceId, config) => {
       throw new Error('config object is required');
     }
 
-    const { name, systemPrompt, firstMessage, speed, stability, similarityBoost } = config;
+    const { name, systemPrompt, firstMessage, speed, stability, similarityBoost, transcriber, language } = config;
 
     if (!name || typeof name !== 'string') {
       throw new Error('config.name is required and must be a string');
@@ -31,18 +31,38 @@ const createVapiAssistantWithClonedVoice = async (voiceId, config) => {
       throw new Error('config.systemPrompt is required and must be a string');
     }
 
+    // Use eleven_multilingual_v2 for non-English languages, otherwise default
+    const isNonEnglish = language && language !== 'en';
+    const voiceModel = isNonEnglish ? 'eleven_multilingual_v2' : undefined;
+
+    // For non-English languages: higher stability prevents vowel stretching/elongation,
+    // lower similarityBoost avoids forcing the English-cloned voice to "fight" the language,
+    // style:0 and no speakerBoost removes artifacts from multilingual TTS
+    const voiceConfig = isNonEnglish
+      ? {
+          provider: '11labs',
+          voiceId: voiceId,
+          model: 'eleven_multilingual_v2',
+          speed: speed || 1.0,
+          stability: 0.75,          // High stability = no random vowel stretching
+          similarityBoost: 0.45,    // Lower so the multilingual model isn't forced to copy English phonetics
+          style: 0,                 // No style exaggeration
+          useSpeakerBoost: false,   // Disabling prevents artifacts on non-native language voices
+        }
+      : {
+          provider: '11labs',
+          voiceId: voiceId,
+          speed: speed || 1.0,
+          stability: stability || 0.5,
+          similarityBoost: similarityBoost || 0.75,
+        };
+
     const assistantPayload = {
       name,
-      voice: {
-        provider: '11labs',
-        voiceId: voiceId,
-        speed: speed || 1.0,
-        stability: stability || 0.5,
-        similarityBoost: similarityBoost || 0.75,
-      },
+      voice: voiceConfig,
       model: {
         provider: 'openai',
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-4o-mini',
         messages: [
           {
             role: 'system',
@@ -51,11 +71,12 @@ const createVapiAssistantWithClonedVoice = async (voiceId, config) => {
         ],
       },
       firstMessage: firstMessage || 'Hello! How can I assist you today?',
-      endCallMessage: 'Thank you for calling. Goodbye!',
+      endCallMessage: language === 'hi' ? 'कॉल के लिए धन्यवाद। अलविदा!'
+        : language === 'mr' ? 'कॉलसाठी धन्यवाद. निरोप!'
+        : language === 'es' ? '¡Gracias por llamar. Adiós!'
+        : 'Thank you for calling. Goodbye!',
       maxDurationSeconds: 600,
-      transcriber: {
-        provider: 'deepgram',
-      },
+      transcriber: transcriber || { provider: 'deepgram' },
     };
 
     console.log('Creating assistant with payload:', JSON.stringify(assistantPayload, null, 2));
