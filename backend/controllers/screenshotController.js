@@ -15,7 +15,7 @@ const groqClient = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const captureYouTubeScreenshot = async (req, res) => {
   let browser;
   try {
-    const { videoId, timestamp } = req.body;
+    const { videoId, timestamp, currentTopic, notes } = req.body;
 
     if (!videoId) {
       return res
@@ -132,8 +132,8 @@ const captureYouTubeScreenshot = async (req, res) => {
     await browser.close();
     browser = null;
 
-    // 🔥 Call Gemini API to describe the image
-    const description = await getGeminiDescription(filePath);
+    // 🔥 Describe the screenshot using Groq Vision with video context
+    const description = await getGeminiDescription(filePath, currentTopic, notes);
 
     res.json({
       success: true,
@@ -152,13 +152,22 @@ const captureYouTubeScreenshot = async (req, res) => {
   }
 };
 
-// 🎯 Function to Get Image Description using Groq vision (llama-3.2-11b-vision-preview)
-// Free tier: 7000 requests/day — much higher than Gemini's free quota
-const getGeminiDescription = async (imagePath) => {
+// 🎯 Function to Get Image Description using Groq vision with video-specific context
+const getGeminiDescription = async (imagePath, currentTopic = "", notes = "") => {
   try {
     const imageBuffer = await fsPromises.readFile(imagePath);
     const base64Image = imageBuffer.toString("base64");
     console.log("🖼️ Sending image to Groq vision...");
+
+    // Build a context-aware prompt so the description is relevant to the actual video
+    let promptText = "You are analyzing a screenshot from an educational video.";
+    if (currentTopic) {
+      promptText += ` The video is currently teaching the topic: "${currentTopic}".`;
+    }
+    if (notes && notes.trim()) {
+      promptText += ` Here is a summary of what the video covers:\n${notes.trim().slice(0, 800)}`;
+    }
+    promptText += `\n\nLooking at this screenshot, describe specifically what concept, diagram, formula, code, or visual is being shown and how it relates to "${currentTopic || 'the lesson'}". Be concise and educational (2-3 sentences).`;
 
     const response = await groqClient.chat.completions.create({
       model: "meta-llama/llama-4-scout-17b-16e-instruct",
@@ -172,7 +181,7 @@ const getGeminiDescription = async (imagePath) => {
             },
             {
               type: "text",
-              text: "Describe what is shown in this screenshot from a YouTube video. Focus on any educational content, diagrams, text, or key visuals. Be concise (2-3 sentences).",
+              text: promptText,
             },
           ],
         },

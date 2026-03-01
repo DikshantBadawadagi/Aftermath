@@ -306,35 +306,6 @@ Unlike traditional programming, where explicit instructions are provided, machin
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (file) {
-      const url = URL.createObjectURL(file);
-      setVideoSrc(url);
-      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
-
-      // Auto-extract audio from local video for voice cloning
-      setIsExtractingAudio(true);
-      setExtractedAudioPath("");
-      try {
-        const formData = new FormData();
-        formData.append("video", file);
-        const audioRes = await fetch("http://localhost:3001/api/video/extract-video-audio", {
-          method: "POST",
-          body: formData,
-        });
-        const audioData = await audioRes.json();
-        if (audioData.success) {
-          setExtractedAudioPath(audioData.filePath);
-          console.log("Audio extracted to:", audioData.filePath);
-          toast("Audio Extracted", {
-            description: "Audio ready for voice cloning.",
-          });
-        } else {
-          console.error("Audio extraction failed:", audioData.error);
-        }
-      } catch (audioErr) {
-        console.error("Audio extraction error:", audioErr);
-      } finally {
-        setIsExtractingAudio(false);
-      }
       uploadAndTranscribeLocalVideo(file);
     }
   };
@@ -669,13 +640,40 @@ Unlike traditional programming, where explicit instructions are provided, machin
   const uploadAndTranscribeLocalVideo = async (file) => {
     clearVideoState();
     setLoading(true);
-    try {
-      // Create blob URL for video preview
-      const url = URL.createObjectURL(file);
-      setVideoSrc(url);
-      setYoutubeVideoId(""); // Clear YouTube video if local file is selected
 
-      // Create FormData and upload to backend
+    // Create blob URL for video preview immediately
+    const url = URL.createObjectURL(file);
+    setVideoSrc(url);
+    setYoutubeVideoId("");
+
+    // Kick off audio extraction concurrently (AFTER clearVideoState so it won't get wiped)
+    setIsExtractingAudio(true);
+    setExtractedAudioPath("");
+    const audioExtractionPromise = (async () => {
+      try {
+        const formData = new FormData();
+        formData.append("video", file);
+        const audioRes = await fetch("http://localhost:3001/api/video/extract-video-audio", {
+          method: "POST",
+          body: formData,
+        });
+        const audioData = await audioRes.json();
+        if (audioData.success) {
+          setExtractedAudioPath(audioData.filePath);
+          console.log("Audio extracted to:", audioData.filePath);
+          toast("Audio Extracted", { description: "Audio ready for voice cloning." });
+        } else {
+          console.error("Audio extraction failed:", audioData.error);
+        }
+      } catch (audioErr) {
+        console.error("Audio extraction error:", audioErr);
+      } finally {
+        setIsExtractingAudio(false);
+      }
+    })();
+
+    try {
+      // Upload video to ML server for transcription
       const formData = new FormData();
       formData.append("video_file", file);
 
@@ -689,13 +687,13 @@ Unlike traditional programming, where explicit instructions are provided, machin
       }
 
       const data = await response.json();
-      
+
       // Set state with returned data (same as YouTube)
       setTranscript(data.notes);
       setKeywords(data.keywords.split(",").map((keyword) => keyword.trim()));
       setTimestamps(data.transcript_with_timestamps);
       setVideoData(data);
-      
+
       toast("Video Uploaded & Transcribed", {
         description: "The video has been processed successfully.",
       });
@@ -708,6 +706,9 @@ Unlike traditional programming, where explicit instructions are provided, machin
     } finally {
       setLoading(false);
     }
+
+    // Wait for audio extraction to finish too (non-blocking for UI but ensures no dangling promises)
+    await audioExtractionPromise;
   };
 
   console.log(keywords, timestamps);
@@ -731,6 +732,15 @@ Unlike traditional programming, where explicit instructions are provided, machin
       try {
         console.log("Capturing YouTube screenshot at", formatTime(currentTime));
 
+        // Find the topic label for the current timestamp
+        const currentChunk = timestamps.find(
+          (chunk) => currentTime >= chunk.start && currentTime <= chunk.end
+        ) || timestamps[0];
+        const currentTopic = currentChunk?.topic || "";
+
+        // Trim notes to avoid huge payloads (first 2000 chars is enough for context)
+        const notesContext = (transcript || "").trim().slice(0, 2000);
+
         // Call the backend API to get the screenshot
         const response = await fetch(
           "http://localhost:3001/api/screenshots/youtube",
@@ -742,6 +752,8 @@ Unlike traditional programming, where explicit instructions are provided, machin
             body: JSON.stringify({
               videoId: youtubeVideoId,
               timestamp: currentTime,
+              currentTopic,
+              notes: notesContext,
             }),
           }
         );
