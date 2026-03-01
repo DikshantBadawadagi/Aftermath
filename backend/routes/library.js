@@ -8,6 +8,7 @@ const {
   getBookStats,
   deleteBookChunks,
   getCollectionStats,
+  listProcessedBooks,
 } = require('../services/vectorstore.js');
 
 const router = express.Router();
@@ -132,6 +133,19 @@ router.get('/stats', async (req, res, next) => {
     const stats = await getCollectionStats();
     const jobs = Array.from(processingJobs.values());
     res.json({ ...stats, active_jobs: jobs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/library/books
+ * List all processed books found in the vector store
+ */
+router.get('/books', async (req, res, next) => {
+  try {
+    const books = await listProcessedBooks();
+    res.json({ books });
   } catch (err) {
     next(err);
   }

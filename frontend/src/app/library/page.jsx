@@ -209,12 +209,16 @@ function DetailPanel({ book, onClose, onProcess, onDelete, onOpenPlayer }) {
       transition={{ type: "spring", damping: 28, stiffness: 280 }}
       className="fixed top-0 right-0 h-full w-96 bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-700 z-50 flex flex-col shadow-2xl"
     >
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 p-1.5 rounded-full bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors z-10"
-      >
-        <X className="h-4 w-4 text-gray-600 dark:text-gray-300" />
-      </button>
+      <div className="h-14 px-4 border-b border-gray-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur flex items-center justify-between sticky top-0 z-20">
+        <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 truncate">Book Details</p>
+        <button
+          onClick={onClose}
+          aria-label="Close details"
+          className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+        >
+          <X className="h-4 w-4 text-gray-700 dark:text-gray-200" />
+        </button>
+      </div>
 
       <ScrollArea className="flex-1">
         <div className="relative h-56 bg-gradient-to-br from-purple-100 to-blue-100 dark:from-purple-900/60 dark:to-blue-900/60 overflow-hidden">
@@ -461,27 +465,52 @@ export default function LibraryPage() {
     }
     setLibraryLoading(true);
     try {
-      const { data } = await axios.get(`${API}/library/stats`);
-      const jobs = data.active_jobs ?? [];
+      const [{ data: statsData }, { data: processedData }] = await Promise.all([
+        axios.get(`${API}/library/stats`),
+        axios.get(`${API}/library/books`),
+      ]);
+
+      const jobs = statsData.active_jobs ?? [];
+      const processedBooks = processedData.books ?? [];
+      const allIds = [...new Set([
+        ...processedBooks.map((b) => String(b.book_id)),
+        ...jobs.map((j) => String(j.book_id)),
+      ])];
+
       const books = await Promise.all(
-        jobs.map(async (job) => {
+        allIds.map(async (bookId) => {
+          const job = jobs.find((j) => String(j.book_id) === String(bookId));
+          const processed = processedBooks.find((b) => String(b.book_id) === String(bookId));
           const [bookMetaRes, libraryRes] = await Promise.allSettled([
-            axios.get(`${API}/books/${job.book_id}`),
-            axios.get(`${API}/library/${job.book_id}/info`),
+            axios.get(`${API}/books/${bookId}`),
+            axios.get(`${API}/library/${bookId}/info`),
           ]);
+
           const b = bookMetaRes.status === "fulfilled" ? bookMetaRes.value.data : {};
           const l = libraryRes.status === "fulfilled" ? libraryRes.value.data : {};
+          const hasProcessedRecord = !!processed;
+          const jobStatus = job?.status ?? (hasProcessedRecord ? "completed" : "pending");
+          const titleCandidates = [b.title, job?.book_title, processed?.book_title];
+          const resolvedTitle = titleCandidates.find((title) => {
+            const value = String(title ?? "").trim();
+            return value && value.toLowerCase() !== "unknown title";
+          }) ?? `Book #${bookId}`;
+          const resolvedAuthors =
+            (Array.isArray(b.authors) && b.authors.length > 0)
+              ? b.authors
+              : (processed?.authors ?? []);
+
           return {
-            id: job.book_id,
-            title: b.title ?? job.book_title ?? `Book #${job.book_id}`,
-            authors: b.authors ?? [],
+            id: bookId,
+            title: resolvedTitle,
+            authors: resolvedAuthors,
             cover_url: b.cover_url ?? null,
             subjects: b.subjects ?? [],
             download_count: b.downloads ?? null,
-            is_processed: job.status === "completed",
-            jobStatus: job.status,
-            progress: job.progress,
-            total_chunks: l.total_chunks ?? 0,
+            is_processed: jobStatus === "completed",
+            jobStatus,
+            progress: job?.progress,
+            total_chunks: l.total_chunks ?? processed?.total_chunks ?? 0,
             chapters: l.chapters ?? 0,
           };
         })
@@ -817,8 +846,7 @@ export default function LibraryPage() {
                 </div>
               ) : (
                 <div className="space-y-8">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <StatCard icon={BookOpen} label="Books Processed" value={stats?.total_books ?? 0} color="bg-purple-600" />
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <StatCard icon={Database} label="Total Chunks" value={stats?.total_chunks ?? 0} color="bg-blue-600" />
                     <StatCard icon={Zap} label="Active Jobs" value={stats?.active_jobs?.length ?? 0} color="bg-yellow-600" />
                     <StatCard icon={BarChart3} label="Embeddings" value={stats?.total_embeddings ?? stats?.total_chunks ?? "—"} color="bg-green-600" />

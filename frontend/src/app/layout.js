@@ -4,7 +4,7 @@ import "./globals.css";
 import { Provider } from "react-redux";
 import store from "../redux/store";
 import { Toaster } from "@/components/ui/toaster";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Globe, ChevronDown } from "lucide-react";
 
 const geistSans = Geist({
@@ -35,6 +35,96 @@ const LANGUAGES = [
 function GoogleTranslateWidget() {
   const [open, setOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState("en");
+  const [position, setPosition] = useState({ x: 16, y: 16 });
+  const dragRef = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  });
+  const suppressToggleRef = useRef(false);
+
+  const clampPosition = useCallback((x, y) => {
+    if (typeof window === "undefined") return { x, y };
+    const widgetWidth = 220;
+    const widgetHeight = 56;
+    const minX = 8;
+    const minY = 8;
+    const maxX = Math.max(minX, window.innerWidth - widgetWidth - 8);
+    const maxY = Math.max(minY, window.innerHeight - widgetHeight - 8);
+    return {
+      x: Math.min(maxX, Math.max(minX, x)),
+      y: Math.min(maxY, Math.max(minY, y)),
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("translate_widget_position");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        setPosition(clampPosition(Number(parsed.x) || 16, Number(parsed.y) || 16));
+      } catch {
+        setPosition(clampPosition(window.innerWidth - 220, 16));
+      }
+      return;
+    }
+    setPosition(clampPosition(window.innerWidth - 220, 16));
+  }, [clampPosition]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem("translate_widget_position", JSON.stringify(position));
+  }, [position]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => setPosition((prev) => clampPosition(prev.x, prev.y));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [clampPosition]);
+
+  const handlePointerMove = useCallback((e) => {
+    if (!dragRef.current.active) return;
+    const deltaX = e.clientX - dragRef.current.startX;
+    const deltaY = e.clientY - dragRef.current.startY;
+    if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) {
+      dragRef.current.moved = true;
+    }
+    const next = clampPosition(
+      dragRef.current.originX + deltaX,
+      dragRef.current.originY + deltaY
+    );
+    setPosition(next);
+  }, [clampPosition]);
+
+  const stopDragging = useCallback(() => {
+    if (!dragRef.current.active) return;
+    window.removeEventListener("pointermove", handlePointerMove);
+    window.removeEventListener("pointerup", stopDragging);
+    if (dragRef.current.moved) {
+      suppressToggleRef.current = true;
+      setTimeout(() => {
+        suppressToggleRef.current = false;
+      }, 0);
+    }
+    dragRef.current.active = false;
+  }, [handlePointerMove]);
+
+  const startDragging = useCallback((e) => {
+    if (e.button !== 0) return;
+    dragRef.current.active = true;
+    dragRef.current.moved = false;
+    dragRef.current.startX = e.clientX;
+    dragRef.current.startY = e.clientY;
+    dragRef.current.originX = position.x;
+    dragRef.current.originY = position.y;
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", stopDragging);
+  }, [handlePointerMove, position.x, position.y, stopDragging]);
 
   useEffect(() => {
     if (window.googleTranslateInitialized) return;
@@ -129,10 +219,14 @@ function GoogleTranslateWidget() {
   const activeLang = LANGUAGES.find((l) => l.code === currentLang) || LANGUAGES[0];
 
   return (
-    <div className="fixed top-4 right-4 z-[9999]">
+    <div className="fixed z-[9999]" style={{ left: `${position.x}px`, top: `${position.y}px` }}>
       <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-lg hover:shadow-xl transition-all text-sm font-medium text-gray-700 dark:text-gray-200"
+        onPointerDown={startDragging}
+        onClick={() => {
+          if (suppressToggleRef.current) return;
+          setOpen(!open);
+        }}
+        className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-lg hover:shadow-xl transition-all text-sm font-medium text-gray-700 dark:text-gray-200 cursor-move active:cursor-grabbing select-none"
       >
         <Globe className="h-4 w-4 text-purple-500" />
         <span>{activeLang.flag}</span>

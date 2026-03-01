@@ -39,6 +39,10 @@ async function parseBookIntoChunks(content, format, bookMeta) {
         id: `${bookMeta.id}_ch${chapterIndex}_chunk${i}`,
         book_id: String(bookMeta.id),
         book_title: bookMeta.title,
+        book_authors: (bookMeta.authors || [])
+          .map((author) => author?.name || String(author))
+          .filter(Boolean)
+          .join(', '),
         chapter_index: chapterIndex,
         chapter_title: chapter.title || `Chapter ${chapterIndex + 1}`,
         chunk_index: i,

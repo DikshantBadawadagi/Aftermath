@@ -70,6 +70,7 @@ async function storeChunks(chunks, embeddings) {
   const metadatas = chunks.map((c) => ({
     book_id: c.book_id,
     book_title: c.book_title,
+    book_authors: c.book_authors,
     chapter_index: c.chapter_index,
     chapter_title: c.chapter_title,
     chunk_index: c.chunk_index,
@@ -178,6 +179,42 @@ async function getCollectionStats() {
   return { total_chunks: count, collection: COLLECTION_NAME };
 }
 
+/**
+ * List processed books from stored chunk metadata
+ */
+async function listProcessedBooks() {
+  const col = await getCollection();
+  const results = await col.get({ include: ["metadatas"] });
+
+  const byBook = new Map();
+  const metadatas = results?.metadatas ?? [];
+
+  for (const metadata of metadatas) {
+    const bookId = String(metadata?.book_id ?? "");
+    if (!bookId) continue;
+
+    if (!byBook.has(bookId)) {
+      byBook.set(bookId, {
+        book_id: bookId,
+        book_title: metadata?.book_title ?? `Book #${bookId}`,
+        book_authors: metadata?.book_authors ?? '',
+        total_chunks: 0,
+      });
+    }
+
+    byBook.get(bookId).total_chunks += 1;
+  }
+
+  return Array.from(byBook.values()).map((book) => ({
+    ...book,
+    authors: String(book.book_authors || '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => ({ name })),
+  }));
+}
+
 module.exports = {
   initChroma,
   storeChunks,
@@ -186,4 +223,5 @@ module.exports = {
   getBookStats,
   deleteBookChunks,
   getCollectionStats,
+  listProcessedBooks,
 };
