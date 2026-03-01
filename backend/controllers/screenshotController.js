@@ -32,10 +32,13 @@ const captureYouTubeScreenshot = async (req, res) => {
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
-        "--disable-gpu",
         "--disable-dev-shm-usage",
         "--autoplay-policy=no-user-gesture-required",
         "--disable-features=IsolateOrigins,site-per-process",
+        // Force software rendering so video frames are visible in headless mode
+        "--use-gl=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
       ],
     });
 
@@ -65,49 +68,75 @@ const captureYouTubeScreenshot = async (req, res) => {
     console.log("⏳ Waiting for video element...");
     await page.waitForSelector("video", { timeout: 20000 });
 
-    // Mute, seek to timestamp, and play
+    // Click the page once to satisfy autoplay gesture requirement
+    await page.mouse.click(640, 360);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    // Mute, seek to timestamp, pause at exact frame
     await page.evaluate((ts) => {
       const video = document.querySelector("video");
       if (video) {
         video.muted = true;
         video.currentTime = ts;
-        video.play().catch(() => {});
+        video.pause();
       }
     }, timestamp);
 
-    console.log("🎥 Video loaded. Waiting for frame to render...");
-    await new Promise((resolve) => setTimeout(resolve, 4000));
+    console.log("🎥 Waiting for video frame to render at timestamp...");
 
-    // Check if video element is visible and has dimensions
-    const videoInfo = await page.evaluate(() => {
-      const video = document.querySelector("video");
-      if (!video) return null;
-      const rect = video.getBoundingClientRect();
-      return {
-        width: rect.width,
-        height: rect.height,
-        readyState: video.readyState,
-        currentTime: video.currentTime,
-      };
-    });
-    console.log("📐 Video info:", videoInfo);
+    // Wait until video is seeked to the requested frame (readyState >= 3 = HAVE_FUTURE_DATA)
+    await page.evaluate((ts) => {
+      return new Promise((resolve) => {
+        const video = document.querySelector("video");
+        if (!video) { resolve(); return; }
+        // Already at the right time and has data
+        if (video.readyState >= 3 && Math.abs(video.currentTime - ts) < 2) {
+          resolve();
+          return;
+        }
+        const onSeeked = () => {
+          video.removeEventListener("seeked", onSeeked);
+          resolve();
+        };
+        video.addEventListener("seeked", onSeeked);
+        // Fallback: resolve after 5s regardless
+        setTimeout(resolve, 5000);
+      });
+    }, timestamp);
+
+    // Extra paint time so the decoded frame is composited
+    await new Promise((resolve) => setTimeout(resolve, 1500));
 
     console.log("📸 Taking screenshot...");
     let screenshot;
 
-    if (videoInfo && videoInfo.width > 0 && videoInfo.height > 0) {
-      // Screenshot just the video element (no YouTube UI chrome)
-      const videoElement = await page.$("video");
-      screenshot = await videoElement.screenshot({ type: "png" });
-      console.log("✅ Captured video element screenshot");
+    // Try #movie_player container first (YouTube's rendered player div — captures actual frame)
+    const playerEl = await page.$("#movie_player");
+    if (playerEl) {
+      screenshot = await playerEl.screenshot({ type: "png" });
+      console.log("✅ Captured #movie_player screenshot");
     } else {
-      // Fallback: full page screenshot cropped to viewport
-      console.log("⚠️ Video element not visible. Capturing full page...");
-      screenshot = await page.screenshot({
-        type: "png",
-        clip: { x: 0, y: 0, width: 1280, height: 720 },
+      // Fallback: check video element dimensions
+      const videoInfo = await page.evaluate(() => {
+        const video = document.querySelector("video");
+        if (!video) return null;
+        const rect = video.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
       });
-      console.log("✅ Captured full page screenshot as fallback");
+      console.log("📐 Video info:", videoInfo);
+
+      if (videoInfo && videoInfo.width > 0 && videoInfo.height > 0) {
+        const videoElement = await page.$("video");
+        screenshot = await videoElement.screenshot({ type: "png" });
+        console.log("✅ Captured video element screenshot");
+      } else {
+        console.log("⚠️ Falling back to viewport screenshot...");
+        screenshot = await page.screenshot({
+          type: "png",
+          clip: { x: 0, y: 0, width: 1280, height: 720 },
+        });
+        console.log("✅ Captured viewport screenshot as fallback");
+      }
     }
 
     // Define save path

@@ -1190,7 +1190,28 @@ Unlike traditional programming, where explicit instructions are provided, machin
                         </div>
                       )}
 
-                      {/* Video Controls */}
+                      {/* Video Controls — hidden for YouTube (it has its own native controls) */}
+                      {youtubeVideoId ? (
+                        /* Minimal overlay for YouTube: only screenshot + miniplayer buttons */
+                        <div className="absolute bottom-14 right-2 flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={toggleMiniplayer}
+                            className="text-white hover:bg-white/20 bg-black/40 rounded"
+                          >
+                            {isMiniplayer ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={takeScreenshot}
+                            className="text-white hover:bg-white/20 bg-black/40 rounded"
+                          >
+                            <Camera className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
                       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3">
                         <div className="flex flex-col gap-2">
                           {/* Progress Bar */}
@@ -1302,6 +1323,7 @@ Unlike traditional programming, where explicit instructions are provided, machin
                           </div>
                         </div>
                       </div>
+                      )}
                     </div>
                   )}
                 </div>

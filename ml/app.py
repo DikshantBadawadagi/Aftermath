@@ -111,7 +111,7 @@ def quiz():
     try:
         data = request.get_json()
         topic = data.get("topic", "")
-        num_questions = data.get("num_questions", 5)
+        num_questions = data.get("num_questions", 3)
         context = data.get("context", "")
         related_topics = data.get("related_topics", "")
 

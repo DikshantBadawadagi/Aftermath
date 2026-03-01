@@ -9,11 +9,9 @@ import {
   DialogTrigger,
 } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select";
-import { useRouter } from "next/navigation";
 
 export default function QuizModal({ keywords, notes }) {
   const [selectedTopic, setSelectedTopic] = useState("");
-  const router = useRouter();
 
   const handleStartQuiz = () => {
     if (!selectedTopic) return;
@@ -21,8 +19,8 @@ export default function QuizModal({ keywords, notes }) {
     if (typeof window !== "undefined") {
       localStorage.setItem("quizContext", notes || "");
       localStorage.setItem("quizKeywords", keywords?.join(", ") || "");
+      window.open(`/test/quiz/${encodeURIComponent(selectedTopic)}`, "_blank");
     }
-    router.push(`/test/quiz/${encodeURIComponent(selectedTopic)}`);
   };
 
   return (
