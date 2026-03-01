@@ -7,8 +7,8 @@ const ffmpegPath = require('ffmpeg-static');
 
 const execAsync = promisify(exec);
 
-// yt-dlp executable path - lives in the root .venv, not ml/venv
-const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../.venv/Scripts/yt-dlp.exe');
+// yt-dlp executable path - lives in ml/venv
+const YT_DLP = process.env.YT_DLP_PATH || path.join(__dirname, '../../ml/venv/Scripts/yt-dlp.exe');
 
 /**
  * Extract audio from YouTube URL
